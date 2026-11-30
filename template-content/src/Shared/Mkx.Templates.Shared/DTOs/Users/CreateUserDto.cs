@@ -12,7 +12,7 @@ public class CreateUserDto
     public string? Email { get; set; }
     [Phone, StringLength(32)]
     public string? PhoneNumber { get; set; }
-    [Required, StringLength(1024, MinimumLength = 12)]
+    [Required, StringLength(1024, MinimumLength = 8)]
     public string Password { get; set; } = string.Empty;
     [Required, MaxLength(2)]
     public List<string> Roles { get; set; } = [];

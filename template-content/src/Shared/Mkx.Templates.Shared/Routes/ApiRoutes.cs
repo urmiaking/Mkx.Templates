@@ -11,6 +11,12 @@ public static class ApiRoutes
     }
 #endif
 
+    public static class AuditTrail
+    {
+        public const string Base = "/api/audit-trail";
+        public const string Get = "{id:guid}";
+    }
+
     public class Accounts
     {
         public const string Base = "/api/Account";

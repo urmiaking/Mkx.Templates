@@ -21,6 +21,9 @@ public static class DependencyInjection
                 .AddStorage(configuration)
                 .AddEntityFrameworkIdentity();
 
+            services.AddHttpContextAccessor();
+            services.Configure<Mkx.Templates.Infrastructure.Auditing.AuditTrailOptions>(configuration.GetSection("AuditTrail"));
+            services.AddScoped<Mkx.Templates.Infrastructure.Auditing.AuditEventWriter>();
             services.AddScoped<IUserClaimsPrincipalFactory<AppUser>, AppUserClaimsPrincipalFactory>();
 
             services.DiscoverServices();

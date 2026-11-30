@@ -33,6 +33,7 @@ Before creating an abstraction, service, component, route, policy, DTO, helper, 
 | [VERIFICATION.md](docs/ai/VERIFICATION.md) | Definition of done |
 | [TOOLS.md](docs/ai/TOOLS.md) | Build/test/EF CLI commands |
 | [PUSH_NOTIFICATIONS.md](docs/ai/PUSH_NOTIFICATIONS.md) | Web Push setup, VAPID keys, browser subscriptions, server sending and privacy |
+| [AUDIT_TRAIL.md](docs/ai/AUDIT_TRAIL.md) | Audit history, opt-in capture, security and UI |
 | [OPERATIONS.md](docs/ai/OPERATIONS.md) | Defaults, deployment and optional providers |
 | [PERFORMANCE.md](docs/ai/PERFORMANCE.md) | Mobile effects, budgets and measurement |
 | [SKILLS.md](docs/ai/SKILLS.md) | Compact high-frequency rules |

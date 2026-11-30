@@ -14,10 +14,23 @@
         @if (ServerData is not null)
         {
             <div class="ui-pagination">
-                <button type="button" class="ui-button" disabled="@(_loading || _state.Page == 0)" @onclick="() => GoAsync(_state.Page - 1)">قبلی</button>
-                <span>صفحه @(_state.Page + 1) از @Math.Max(1, (int)Math.Ceiling((double)_total / _state.PageSize)) — @_total مورد</span>
-                <button type="button" class="ui-button" disabled="@(_loading || (_state.Page + 1) * _state.PageSize >= _total)" @onclick="() => GoAsync(_state.Page + 1)">بعدی</button>
-                <label>تعداد <select value="@_state.PageSize" @onchange="SizeChanged"><option>10</option><option>25</option><option>50</option><option>100</option></select></label>
+                <span class="ui-pagination-summary" aria-live="polite">
+                    @_total.ToString("N0") رکورد · صفحه @(_state.Page + 1) از @PageCount
+                </span>
+                <nav class="ui-page-nav" aria-label="صفحه‌بندی جدول">
+                    <button type="button" class="ui-button ui-page-button" aria-label="صفحه اول" disabled="@(_loading || _state.Page == 0)" @onclick="() => GoAsync(0)">اول</button>
+                    <button type="button" class="ui-button ui-page-button" aria-label="صفحه قبلی" disabled="@(_loading || _state.Page == 0)" @onclick="() => GoAsync(_state.Page - 1)">قبلی</button>
+                    <div class="ui-page-numbers">
+                        @foreach (var page in PageNumbers)
+                        {
+                            <button @key="page" type="button" class="ui-button ui-page-button @(page == _state.Page ? "is-current" : null)"
+                                    aria-current="@(page == _state.Page ? "page" : null)" aria-label="@($"صفحه {page + 1}")"
+                                    disabled="@(_loading || page == _state.Page)" @onclick="() => GoAsync(page)">@(page + 1)</button>
+                        }
+                    </div>
+                    <button type="button" class="ui-button ui-page-button" aria-label="صفحه بعدی" disabled="@(_loading || _state.Page >= PageCount - 1)" @onclick="() => GoAsync(_state.Page + 1)">بعدی</button>
+                    <button type="button" class="ui-button ui-page-button" aria-label="صفحه آخر" disabled="@(_loading || _state.Page >= PageCount - 1)" @onclick="() => GoAsync(PageCount - 1)">آخر</button>
+                </nav>
             </div>
         }
     </section>
@@ -36,6 +49,9 @@
     private readonly TableState _state = new();
     private IEnumerable<T> _items = [];
     private int _total;
+    private int PageCount => Math.Max(1, (int)Math.Ceiling((double)_total / _state.PageSize));
+    private IEnumerable<int> PageNumbers => Enumerable.Range(
+        Math.Clamp(_state.Page - 2, 0, Math.Max(0, PageCount - 5)), Math.Min(5, PageCount));
     private bool _loading, _disposed;
     private CancellationTokenSource? _request;
     public int CurrentPage => _state.Page;
@@ -44,8 +60,7 @@
     protected override async Task OnAfterRenderAsync(bool firstRender) { if (firstRender && ServerData is not null) await ReloadServerData(); }
     public int GetFilteredItemsCount() => ServerData is null ? Items?.Count() ?? 0 : _total;
     public void NavigateTo(int page) => _state.Page = Math.Max(0, page);
-    private async Task GoAsync(int page) { NavigateTo(page); await ReloadServerData(); }
-    private async Task SizeChanged(ChangeEventArgs e) { _state.PageSize = int.Parse(e.Value!.ToString()!, CultureInfo.InvariantCulture); await GoAsync(0); }
+    private async Task GoAsync(int page) { NavigateTo(Math.Clamp(page, 0, PageCount - 1)); await ReloadServerData(); }
     public async Task SortAsync(string label)
     {
         _state.SortDirection = _state.SortLabel == label && _state.SortDirection == SortDirection.Ascending ? SortDirection.Descending : SortDirection.Ascending;
@@ -62,7 +77,7 @@
             var result = await ServerData(_state, token);
             if (token.IsCancellationRequested || _disposed) return;
             _items = result.Items.ToArray(); _total = result.TotalItems;
-            if (_state.Page > 0 && _state.Page * _state.PageSize >= _total) { _state.Page--; await ReloadServerData(); }
+            if (_state.Page >= PageCount) { _state.Page = PageCount - 1; await ReloadServerData(); }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         finally { if (!token.IsCancellationRequested && !_disposed) { _loading = false; StateHasChanged(); } }

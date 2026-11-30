@@ -37,7 +37,7 @@ There is no preconfigured administrator or fixed password. To bootstrap your fir
 
 ```powershell
 $server = 'src/Server/Mkx.Templates.Server'
-$adminPassword = Read-Host 'Choose an administrator passphrase (at least 12 characters)' -MaskInput
+$adminPassword = Read-Host 'Choose an administrator passphrase (at least 8 characters)' -MaskInput
 dotnet user-secrets set 'BootstrapAdmin:Enabled' 'true' --project $server
 dotnet user-secrets set 'BootstrapAdmin:Username' 'your-admin-name' --project $server
 dotnet user-secrets set 'BootstrapAdmin:Password' $adminPassword --project $server

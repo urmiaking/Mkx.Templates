@@ -221,10 +221,10 @@ try {
         await editor.getByRole('button', { name: 'ذخیره', exact: true }).click();
         await editor.waitFor({ state: 'detached' });
         assert.equal(writes, 2);
-        await page.getByRole('button', { name: 'بعدی', exact: true }).click();
-        await page.getByText('صفحه 2', { exact: false }).waitFor();
+        await page.getByRole('button', { name: 'صفحه بعدی', exact: true }).click();
+        await page.waitForFunction(() => document.querySelector('.ui-page-button[aria-current=page]')?.textContent.trim() === '2');
         await page.getByLabel('جستجوی نام یا توضیحات').fill('نمونه جدید');
-        await page.getByText('صفحه 1', { exact: false }).waitFor();
+        await page.waitForFunction(() => document.querySelector('.ui-page-button[aria-current=page]')?.textContent.trim() === '1');
         await page.getByText('نمونه جدید', { exact: true }).waitFor();
     }
 
@@ -337,6 +337,7 @@ try {
     await navigate('/user-accounts/enable-authenticator');
     const authenticatorOtp = page.locator('[data-otp-real]');
     await authenticatorOtp.waitFor({ state: 'visible' });
+    assert.equal(await page.locator('.authenticator-steps').evaluate(node => getComputedStyle(node).gridTemplateColumns.split(' ').length), 3, 'Authenticator uses three columns on desktop');
     await authenticatorOtp.fill('٠١٢٣٤٥');
     await page.getByRole('dialog', { name: 'کدهای بازیابی' }).waitFor();
     assert.equal(otpEnables, 1, 'Completing an OTP enables the authenticator once');
@@ -673,6 +674,7 @@ try {
     await notifications.waitFor({ state: 'detached' });
     await navigate('/user-accounts/enable-authenticator');
     assert.equal(await breadcrumb.locator('[aria-current=page]').innerText(), 'اتصال برنامه رمزساز');
+    assert.equal(await page.locator('.authenticator-steps').evaluate(node => getComputedStyle(node).gridTemplateColumns.split(' ').length), 1, 'Authenticator stacks steps on mobile');
     await screenshot('authenticator-mobile');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await breadcrumb.getByRole('link', { name: 'ورود دو مرحله‌ای', exact: true }).click();

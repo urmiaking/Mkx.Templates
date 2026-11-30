@@ -2,6 +2,11 @@ namespace Mkx.Templates.Shared.Authorization;
 
 public static class AppPolicies
 {
+    public static class AuditTrail
+    {
+        public const string View = $"{nameof(Mkx.Templates)}-{nameof(AuditTrail)}-{nameof(View)}";
+    }
+
     public static class Users
     {
         public const string View = $"{nameof(Mkx.Templates)}-{nameof(Users)}-{nameof(View)}";

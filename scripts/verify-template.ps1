@@ -18,8 +18,16 @@ try {
         $entries = @($zip.Entries | ForEach-Object FullName)
         $forbidden = $entries | Where-Object { $_ -match '/(bin|obj|TestResults|node_modules|artifacts|\.vs|\.git)/|/(appsettings\.Local\.json|\.env)$|\.(user|pfx|log)$|/\.env\.(?!example$)' }
         if ($forbidden) { throw "Unexpected package entries: $($forbidden -join ', ')" }
-        foreach ($required in @('content/AGENTS.md','content/README.md','content/Directory.Packages.props','content/.env.example','content/scripts/verify.ps1','content/src/Server/Mkx.Templates.Server/wwwroot/fonts/IRANSANS/IRANSANS-font-face.css','content/src/Server/Mkx.Templates.Server/wwwroot/fonts/IRANSANS/woff2/IRANSansWeb(FaNum)_Medium.woff2','content/src/Server/Mkx.Templates.Server/wwwroot/fonts/Google/google-fonts.css')) {
+        foreach ($required in @('content/AGENTS.md','content/docs/ai/AUDIT_TRAIL.md','content/README.md','content/Directory.Packages.props','content/.env.example','content/scripts/verify.ps1','content/src/Server/Mkx.Templates.Server/wwwroot/fonts/IRANSANS/IRANSANS-font-face.css','content/src/Server/Mkx.Templates.Server/wwwroot/fonts/IRANSANS/woff2/IRANSansWeb(FaNum)_Medium.woff2','content/src/Server/Mkx.Templates.Server/wwwroot/fonts/Google/google-fonts.css')) {
             if ($required -notin $entries) { throw "Package is missing $required" }
+        }
+        foreach ($settings in $zip.Entries | Where-Object { $_.FullName -match '/appsettings(?:\.[^/]+)?\.json$' }) {
+            $reader = [IO.StreamReader]::new($settings.Open())
+            try { $json = $reader.ReadToEnd() } finally { $reader.Dispose() }
+            $config = ($json -replace '/\*.*?\*/', '') | ConvertFrom-Json
+            if ($config.BootstrapAdmin.Enabled -eq $true -or -not [string]::IsNullOrWhiteSpace($config.BootstrapAdmin.Password)) {
+                throw "Template package must not contain active bootstrap credentials: $($settings.FullName)"
+            }
         }
     } finally { $zip.Dispose() }
     dotnet new install $package.FullName --debug:custom-hive $hive

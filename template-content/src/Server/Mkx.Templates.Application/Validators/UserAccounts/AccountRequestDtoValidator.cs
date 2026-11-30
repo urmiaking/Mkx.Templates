@@ -32,7 +32,7 @@ public sealed class AccountRequestDtoValidator : AbstractValidator<UserAccountRe
 
         RuleFor(x => x.Password)
             .Must(NotEmptyInCreateMode).WithMessage("رمز عبور الزامی است")
-            .MinimumLength(12).WithMessage("طول رمز عبور نمی تواند کمتر از 12 کاراکتر باشد");
+            .MinimumLength(8).WithMessage("طول رمز عبور نمی تواند کمتر از 8 کاراکتر باشد");
 
         RuleFor(x => x.Email)
             .EmailAddress().WithMessage("فرمت ایمیل وارد شده اشتباه است")

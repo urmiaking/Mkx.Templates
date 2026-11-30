@@ -13,7 +13,7 @@ public class UpdateUserDto
     public string? Email { get; set; }
     [Phone, StringLength(32)]
     public string? PhoneNumber { get; set; }
-    [StringLength(1024, MinimumLength = 12)]
+    [StringLength(1024, MinimumLength = 8)]
     public string? NewPassword { get; set; }
     [Required, MaxLength(2)]
     public List<string> Roles { get; set; } = [];

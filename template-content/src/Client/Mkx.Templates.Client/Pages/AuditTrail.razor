@@ -1,0 +1,95 @@
+@attribute [Route(ClientRoutes.AuditTrail.Index)]
+@attribute [Authorize(Policy = AppPolicies.AuditTrail.View)]
+@inherits AppComponentBase
+@using Mkx.Templates.Shared.DTOs.Auditing
+
+<PageTitle>تاریخچه تغییرات</PageTitle>
+<AccountShell Title="تاریخچه تغییرات" Description="تغییرات ثبت‌شده در سامانه و جزئیات هر عملیات را بررسی کنید." Eyebrow="مدیریت سامانه">
+    <ChildContent>
+        <div class="audit-filters">
+            <UiTextField Label="جستجو" Placeholder="نام شخص، نام کاربری یا موجودیت" MaxLength="200" Value="@_search" ValueChanged="SearchChanged" DebounceInterval="350" />
+            <UiSelect T="string" Label="نوع عملیات" Value="@_action" ValueChanged="ActionChanged" ShowPlaceholder="false">
+                    <option value="">همه عملیات</option>
+                    <option value="Create">ایجاد</option>
+                    <option value="Update">ویرایش</option>
+                    <option value="Delete">حذف</option>
+                    <option value="Event">رویداد سفارشی</option>
+                </UiSelect>
+            <UiSelect T="int" Label="بازه زمانی" Value="@_period" ValueChanged="PeriodChanged" ShowPlaceholder="false">
+                    <option value="0">همه زمان‌ها</option>
+                    <option value="1">امروز</option>
+                    <option value="7">۷ روز اخیر</option>
+                    <option value="30">۳۰ روز اخیر</option>
+                    <option value="90">۹۰ روز اخیر</option>
+                </UiSelect>
+            <UiButton StartIcon="filter" OnClick="ResetAsync" Disabled="@(!HasFilters)">پاک کردن فیلترها</UiButton>
+        </div>
+        @if (_listError is not null)
+        {
+            <div class="ui-alert ui-alert-error mb-3" role="alert">@_listError <UiButton OnClick="ReloadAsync">تلاش دوباره</UiButton></div>
+        }
+        <UiTable T="AuditSummary" @ref="_table" ServerData="LoadAsync" RowsPerPage="25">
+            <HeaderContent><th>کاربر / منبع</th><th>موجودیت</th><th>عملیات</th><th>زمان عملیات</th><th>تغییرات</th><th>جزئیات</th></HeaderContent>
+            <RowTemplate>
+                <td data-label="کاربر"><span class="audit-actor"><strong>@ActorLabel(context)</strong>@if (HasActorUsername(context)) { <small class="audit-username"><bdi dir="ltr">(@context.ActorName)</bdi></small> }</span><small class="audit-secondary">@SourceLabel(context.Source)</small></td>
+                <td data-label="موجودیت"><strong>@EntityLabel(context.EntityName)</strong></td>
+                <td data-label="عملیات"><span class="audit-operation @ActionClass(context.Action)"><UiIcon Icon="@ActionIcon(context.Action)" />@ActionLabel(context.Action)</span></td>
+                <td data-label="زمان عملیات"><span class="audit-date">@FormatDate(context.OccurredUtc)</span></td>
+                <td data-label="تغییرات">@context.ChangeCount فیلد</td>
+                <td data-label="جزئیات"><UiButton StartIcon="eye" OnClick="@(() => OpenAsync(context))" aria-label="مشاهده جزئیات عملیات">مشاهده</UiButton></td>
+            </RowTemplate>
+            <NoRecordsContent>
+                <div class="audit-empty"><UiIcon Icon="history" /><strong>@(_listError is not null ? "دریافت تاریخچه انجام نشد" : HasFilters ? "نتیجه‌ای برای فیلترها یافت نشد" : "هنوز تغییری ثبت نشده است")</strong>
+                    @if (HasFilters && _listError is null) { <UiButton OnClick="ResetAsync">نمایش همه تغییرات</UiButton> }
+                </div>
+            </NoRecordsContent>
+        </UiTable>
+    </ChildContent>
+</AccountShell>
+
+@if (_selected is not null)
+{
+    <UiModal @key="_selected.Id" Title="جزئیات تغییر" Class="audit-detail-modal" OnClose="CloseDetail">
+        <div class="audit-detail-body">
+            <div class="audit-detail-heading">
+                <span class="audit-operation @ActionClass(_selected.Action)"><UiIcon Icon="@ActionIcon(_selected.Action)" />@ActionLabel(_selected.Action)</span>
+                <strong>@EntityLabel(_selected.EntityName)</strong><span class="audit-secondary">@FormatDate(_selected.OccurredUtc)</span>
+            </div>
+            <dl class="audit-metadata">
+                <div><dt>انجام‌دهنده</dt><dd><span class="audit-actor"><strong>@ActorLabel(_detail?.Summary ?? _selected)</strong>@if (HasActorUsername(_detail?.Summary ?? _selected)) { <small class="audit-username"><bdi dir="ltr">(@((_detail?.Summary ?? _selected).ActorName))</bdi></small> }</span></dd></div>
+                <div><dt>منبع</dt><dd>@SourceLabel(_selected.Source)</dd></div>
+                @if (_detail?.IpAddress is { } ip) { <div><dt>آدرس IP</dt><dd dir="ltr">@ip</dd></div> }
+            </dl>
+            @if (_detailLoading)
+            {
+                <div class="audit-skeleton" role="status" aria-label="در حال دریافت جزئیات"><span></span><span></span><span></span></div>
+            }
+            else if (_detailError is not null)
+            {
+                <div class="ui-alert ui-alert-error" role="alert">@_detailError <UiButton OnClick="RetryDetailAsync">تلاش دوباره</UiButton></div>
+            }
+            else if (_detail is not null)
+            {
+                <h3 class="audit-diff-title">فیلدهای ثبت‌شده <span>@_detail.Changes.Count</span></h3>
+                @if (_detail.Changes.Count == 0) { <p class="audit-secondary">این رویداد بدون جزئیات فیلد ثبت شده است.</p> }
+                @foreach (var change in _detail.Changes)
+                {
+                    <article class="audit-diff">
+                        <h4>@PropertyLabel(change.Property)</h4>
+                        <div class="audit-diff-grid">
+                            @if (_selected.Action != "Create")
+                            {
+                                <div class="audit-value audit-before"><span><UiIcon Icon="minus" />مقدار قبلی</span><bdi>@ValueLabel(change.OldValue)</bdi></div>
+                            }
+                            @if (_selected.Action != "Delete")
+                            {
+                                <div class="audit-value audit-after"><span><UiIcon Icon="plus" />مقدار جدید</span><bdi>@ValueLabel(change.NewValue)</bdi></div>
+                            }
+                        </div>
+                    </article>
+                }
+            }
+        </div>
+        <footer class="audit-detail-footer"><button type="button" class="ui-button ui-button-outlined ui-color-primary" @ref="_closeButton" @onclick="CloseDetail">بستن</button></footer>
+    </UiModal>
+}

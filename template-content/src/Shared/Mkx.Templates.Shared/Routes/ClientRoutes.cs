@@ -45,6 +45,11 @@ public static class ClientRoutes
         public const string Base = "/serilog-ui";
     }
 
+    public static class AuditTrail
+    {
+        public const string Index = "/audit-trail";
+    }
+
     public static class Users
     {
         private const string UsersPrefix = "users";

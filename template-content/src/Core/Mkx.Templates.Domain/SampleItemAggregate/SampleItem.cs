@@ -4,6 +4,7 @@ namespace Mkx.Templates.Domain.SampleItemAggregate;
 
 public readonly record struct SampleItemId(Guid Value);
 
+[Mkx.Templates.Domain.Auditing.Auditable(nameof(Name), nameof(Description))]
 public class SampleItem : EntityBase<SampleItemId>
 {
     public const int MaxNameLength = 200;

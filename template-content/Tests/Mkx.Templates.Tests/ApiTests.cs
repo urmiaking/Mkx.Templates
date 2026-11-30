@@ -94,7 +94,7 @@ public sealed class TestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions>
         if (!Request.Headers.TryGetValue("X-Test-Policies", out var header)) return Task.FromResult(AuthenticateResult.NoResult());
         var claims = header.ToString().Split(',').Select(policy => policy.StartsWith("Role:", StringComparison.Ordinal)
             ? new Claim(ClaimTypes.Role, policy[5..]) : new Claim(policy, "")).ToList();
-        claims.Add(new(ClaimTypes.NameIdentifier, "0195d5ee-0961-7000-9000-000000000001")); claims.Add(new(ClaimTypes.Name, "test-user"));
+        claims.Add(new(ClaimTypes.NameIdentifier, "0195d5ee-0961-7000-9000-000000000001")); claims.Add(new(ClaimTypes.Name, "test-user")); claims.Add(new(ClaimTypes.GivenName, "Test Person"));
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(claims, "Test")), Scheme.Name)));
     }
 }

@@ -18,6 +18,12 @@ public static class ApiUrls
     }
 #endif
 
+    public static class AuditTrail
+    {
+        public static string List(Mkx.Templates.Shared.DTOs.Auditing.AuditFilter filter) => ApiRoutes.AuditTrail.Base.AppendQueryString(new { filter.Skip, filter.Take, filter.Search, filter.Action, FromUtc = filter.FromUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture), ToUtc = filter.ToUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture) });
+        public static string Get(Guid id) => BuildUrl(ApiRoutes.AuditTrail.Base, id.ToString());
+    }
+
     public static class Accounts
     {
         public static string Antiforgery() => BuildUrl(ApiRoutes.Accounts.Base, ApiRoutes.Accounts.Antiforgery);

@@ -1350,30 +1350,48 @@ textarea {
     flex-wrap:wrap
 }
 .ui-pagination {
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:12px;
-    flex-wrap:wrap;
-    padding:16px;
-    font-size:11px;
-    color:var(--ui-text-secondary);
-    border-top:1px solid var(--ui-border)
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    direction: rtl;
+    gap: 12px 20px;
+    flex-wrap: wrap;
+    padding: 16px 20px;
+    font-size: 12px;
+    color: var(--ui-text-secondary);
+    border-top: 1px solid var(--ui-border);
 }
-.ui-pagination select {
-    width:auto
+.ui-pagination-summary { white-space: nowrap; }
+.ui-page-nav, .ui-page-numbers {
+    display: flex;
+    align-items: center;
+    gap: 6px;
 }
-.ui-pagination label {
-    display:flex;
-    gap:8px;
-    align-items:center
+.ui-page-nav { margin-inline-start: auto; max-width: 100%; flex-wrap: wrap; }
+.ui-pagination .ui-page-button {
+    border: 1px solid var(--ui-border);
+    background: var(--ui-surface);
+    color: var(--ui-text-secondary);
+    min-width: 38px;
+    min-height: 40px;
+    border-radius: 9px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 500;
 }
-.ui-pagination .ui-button {
-    border-color:var(--ui-border);
-    min-height:36px;
-    border-radius:9px;
-    padding:6px 12px;
-    font-size:12px
+.ui-pagination .ui-page-button:not(:disabled):hover,
+.ui-pagination .ui-page-button:focus-visible {
+    border-color: var(--ui-secondary);
+    color: var(--ui-link);
+}
+.ui-pagination .ui-page-button:disabled:not(.is-current) { opacity: .45; cursor: default; }
+.ui-pagination .ui-page-button.is-current {
+    border-color: var(--ui-secondary);
+    background: var(--ui-teal-soft);
+    color: var(--ui-link);
+    font-weight: 700;
+    opacity: 1;
+    cursor: default;
 }
 .roles-list {
     border:1px solid var(--ui-border);
@@ -2463,10 +2481,13 @@ textarea {
         margin-bottom:3px
     }
     .ui-pagination {
-        gap:8px;
-        padding:12px;
-        justify-content:center
+        gap: 12px;
+        padding: 12px;
+        justify-content: center;
     }
+    .ui-pagination-summary { width: 100%; text-align: center; }
+    .ui-page-nav { margin-inline-start: 0; justify-content: center; }
+    .ui-pagination .ui-page-button { min-height: 44px; }
     .ui-toolbar {
         padding:13px
     }
@@ -3126,4 +3147,184 @@ textarea {
 .ui-details summary {
     min-height:44px;
     cursor:pointer
+}
+
+/* Audit history: native workspace tokens, responsive filters and read-only diff. */
+.audit-filters{display:grid;grid-template-columns:minmax(180px,2fr) repeat(2,minmax(130px,1fr)) auto;gap:12px;align-items:center;margin-bottom:16px}
+.audit-filters .ui-field{margin:0;min-width:0}
+.audit-filters .ui-field-error:empty{display:none}
+.audit-secondary{display:block;color:var(--ui-text-secondary);font-size:.8rem;margin-top:3px}
+.audit-actor{display:inline;line-height:1.65;overflow-wrap:anywhere}
+.audit-username{display:inline;color:var(--ui-text-secondary);font-size:.8rem;margin-inline-start:6px}
+.audit-key{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:start}
+.audit-date{white-space:nowrap;font-variant-numeric:tabular-nums}
+.audit-operation{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:8px;background:var(--ui-soft);color:var(--ui-text-secondary);white-space:nowrap;font-weight:600;font-size:.82rem}
+.audit-operation .ui-icon{width:16px;height:16px}
+.audit-create{color:var(--ui-success);background:color-mix(in srgb,var(--ui-success) 10%,var(--ui-surface))}
+.audit-update{color:var(--ui-warning);background:color-mix(in srgb,var(--ui-warning) 10%,var(--ui-surface))}
+.audit-delete{color:var(--ui-error);background:var(--ui-danger-soft)}
+.audit-empty{display:grid;justify-items:center;gap:8px;padding:22px;color:var(--ui-text-secondary)}
+.audit-empty>.ui-icon{width:32px;height:32px}
+.audit-detail-modal{width:min(720px,calc(100vw - 32px))}.audit-detail-modal .ui-modal-panel{width:100%;max-height:calc(100dvh - 32px);display:flex;flex-direction:column;overflow:hidden}.audit-detail-modal .ui-modal-header,.audit-detail-footer{flex-shrink:0}
+.audit-detail-body{padding:16px 22px;overflow:auto;min-height:0}
+.audit-detail-heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.audit-detail-heading .audit-secondary{margin-inline-start:auto}
+.audit-metadata{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px;background:var(--ui-soft);border-radius:12px;padding:14px;margin:16px 0}
+.audit-metadata dt{color:var(--ui-text-secondary);font-size:.8rem;margin-bottom:4px}
+.audit-metadata dd{margin:0;overflow-wrap:anywhere;text-align:start;font-size:.88rem}
+.audit-diff-title{display:flex;align-items:center;gap:8px;margin:16px 0 10px;font-size:1rem}
+.audit-diff-title span{font-size:.8rem;color:var(--ui-text-secondary)}
+.audit-diff{border:1px solid var(--ui-border);border-radius:12px;margin:0 0 10px;padding:12px}
+.audit-diff h4{margin:0 0 10px;font-size:.9rem}
+.audit-diff-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px}
+.audit-value{padding:10px 12px;border-radius:9px;min-width:0;border-inline-start:3px solid currentColor}
+.audit-before{background:var(--ui-danger-soft);color:var(--ui-error)}
+.audit-after{background:color-mix(in srgb,var(--ui-success) 9%,var(--ui-surface));color:var(--ui-success)}
+.audit-value>span{display:flex;align-items:center;gap:4px;font-size:.76rem;font-weight:600;margin-bottom:8px}
+.audit-value .ui-icon{width:15px;height:15px}
+.audit-value bdi{display:block;color:var(--ui-text-primary);white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext}
+.audit-detail-footer{padding:12px 22px;border-top:1px solid var(--ui-border);display:flex;justify-content:flex-end}
+.audit-skeleton{display:grid;gap:10px;padding:8px 0}
+.audit-skeleton span{display:block;height:64px;border-radius:10px;background:var(--ui-soft)}
+@media(max-width:850px){.audit-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.audit-filters>.ui-field:first-child{grid-column:1/-1}.audit-filters>.ui-button{grid-column:1/-1;justify-self:start}}
+@media(max-width:650px){.audit-detail-body{padding:12px}.audit-detail-footer{padding:12px}.audit-detail-heading .audit-secondary{margin-inline-start:0;width:100%}.audit-key{max-width:min(220px,50vw)}.audit-metadata{gap:10px}.audit-filters{gap:8px}.audit-filters select{min-height:44px}}
+
+/* Keep the native audit dialog inside the mobile visual viewport. */
+@media(max-width:650px){
+    .ui-modal.audit-detail-modal:not(.notification-panel){
+        position:fixed;inset:auto 8px calc(8px + env(safe-area-inset-bottom)) 8px;
+        margin:0;width:auto;max-width:none;max-height:calc(100dvh - 16px - env(safe-area-inset-bottom))
+    }
+    .audit-detail-modal .ui-modal-panel{box-sizing:border-box;max-height:calc(100dvh - 16px - env(safe-area-inset-bottom))}
+}
+
+/* Shared select: customizable native picker keeps keyboard, focus and form semantics. */
+.ui-select-field > label { font-size: inherit; font-weight: inherit; }
+.ui-field .ui-custom-select {
+    cursor: pointer;
+    min-height: 44px;
+    font: inherit;
+    color: var(--ui-text-primary);
+    transition: border-color .16s ease, box-shadow .16s ease;
+}
+.ui-field .ui-custom-select:disabled { cursor: not-allowed; opacity: .65; }
+@supports (appearance: base-select) {
+    .ui-field .ui-custom-select, .ui-custom-select::picker(select) { appearance: base-select; }
+    .ui-field .ui-custom-select {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding-inline: 12px;
+        background-image: none;
+    }
+    .ui-custom-select::picker-icon {
+        color: var(--ui-text-secondary);
+        margin-inline-start: auto;
+        transition: rotate .16s ease;
+    }
+    .ui-custom-select:open::picker-icon { rotate: 180deg; }
+    .ui-custom-select::picker(select) {
+        position-area: block-end;
+        position-try-fallbacks: flip-block;
+        inline-size: anchor-size(width);
+        min-inline-size: anchor-size(width);
+        max-inline-size: calc(100vw - 16px);
+        justify-self: anchor-center;
+        margin: 6px 0;
+        padding: 6px;
+        border: 1px solid var(--ui-border);
+        border-radius: 14px;
+        background: var(--ui-surface);
+        color: var(--ui-text-primary);
+        box-shadow: 0 12px 32px #051a2b24;
+        max-height: min(320px, 50dvh);
+        overflow: auto;
+    }
+    .ui-custom-select option {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        min-height: 44px;
+        border-radius: 9px;
+        cursor: pointer;
+        font: inherit;
+        color: var(--ui-text-primary);
+    }
+    .ui-custom-select option:hover, .ui-custom-select option:focus-visible {
+        background: var(--ui-soft);
+        outline: none;
+    }
+    .ui-custom-select option:checked {
+        background: var(--ui-teal-soft);
+        color: var(--ui-link);
+        font-weight: 600;
+    }
+    .ui-custom-select option::checkmark { order: 1; margin-inline-start: auto; color: var(--ui-link); }
+    .ui-custom-select option:disabled { opacity: .5; cursor: not-allowed; }
+    /* Keep the picker in the top layer during the reverse transition. */
+    .ui-custom-select::picker(select) {
+        opacity: 0;
+        scale: .96;
+        transition: opacity 180ms ease, scale 180ms var(--ui-motion),
+                    display 180ms allow-discrete, overlay 180ms allow-discrete;
+    }
+    .ui-custom-select:open::picker(select) {
+        opacity: 1;
+        scale: 1;
+    }
+    @starting-style {
+        .ui-custom-select:open::picker(select) {
+            opacity: 0;
+            scale: .96;
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .ui-field .ui-custom-select, .ui-custom-select::picker-icon, .ui-custom-select::picker(select) { transition: none; }
+    }
+}
+
+@media (max-width: 480px) {
+    .ui-page-nav {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        width: 100%;
+        gap: 6px;
+    }
+    .ui-page-numbers {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+    .ui-pagination .ui-page-button { min-width: 0; padding-inline: 7px; }
+    .ui-page-numbers .ui-page-button { min-width: 40px; }
+}
+
+/* Authenticator setup: three compact steps on wide workspaces, sequential on narrow screens. */
+.authenticator-layout { container-type: inline-size; }
+.authenticator-steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.authenticator-step { min-width: 0; }
+.authenticator-step h2 { line-height: 1.7; }
+.authenticator-apps { gap: 8px; }
+.authenticator-apps > * { min-width: 0; }
+.authenticator-key-label { display: block; color: var(--ui-text-secondary); font-size: .75rem; text-align: center; margin-top: 10px; }
+.authenticator-secret { font-size: .83rem; text-align: center; padding: 10px 12px; user-select: all; margin-top: 5px; }
+.authenticator-verify { margin-top: 14px; width: 100%; }
+.authenticator-verify .ui-button { width: 100%; }
+@container (min-width: 610px) {
+    .authenticator-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .authenticator-step { flex-direction: column; gap: 12px; padding: 18px; }
+    .authenticator-step-main { width: 100%; display: flex; flex-direction: column; }
+    .authenticator-apps { flex-direction: column; align-items: stretch; margin-top: auto; padding-top: 14px; }
+    .authenticator-apps > * { width: 100%; justify-content: center; }
+    .authenticator-confirm { grid-column: 1 / -1; }
+    .authenticator-confirm .authenticator-verify { margin-inline: auto; }
+    .authenticator-qr { width: 180px; height: 180px; margin: 12px auto; }
+}
+@container (min-width: 940px) {
+    .authenticator-steps { grid-template-columns: minmax(0, 1fr) minmax(0, 1.03fr) minmax(0, 1.15fr); }
+    .authenticator-confirm { grid-column: auto; }
+    .authenticator-confirm .authenticator-verify { margin: auto 0 0; padding-top: 18px; }
+    .authenticator-step { padding: 18px 16px; }
 }

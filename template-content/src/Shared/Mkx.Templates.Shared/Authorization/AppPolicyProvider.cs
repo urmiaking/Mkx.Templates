@@ -10,6 +10,7 @@ public class AppPolicyProvider : IApplicationPolicyProvider
 #if (IncludeSample)
         yield return PolicyDefinition.Build(AppPolicies.SampleItems.View, "مشاهده نمونه‌ها", childPolicies: [PolicyDefinition.Build(AppPolicies.SampleItems.Manage, "نمونهٔ CRUD")]);
 #endif
+        yield return PolicyDefinition.Build(AppPolicies.AuditTrail.View, "مشاهده تاریخچه تغییرات");
         yield return PolicyDefinition.Build(AppPolicies.Users.View, "مشاهده کاربران و دسترسی‌ها",
             childPolicies:
             [
