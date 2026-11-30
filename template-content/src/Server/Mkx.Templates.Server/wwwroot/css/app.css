@@ -1526,7 +1526,12 @@ textarea {
     border-radius:12px;
     box-shadow:0 8px 30px #123d5120;
     pointer-events:auto;
-    font-size:12px
+    font-size:12px;
+    transition:opacity 250ms ease
+}
+.ui-toast.ui-toast-dismissing {
+    opacity:0;
+    pointer-events:none
 }
 /* Notification center is a real full-height side panel in the browser top layer. */
 .notification-panel {

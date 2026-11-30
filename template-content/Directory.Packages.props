@@ -4,7 +4,7 @@
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="Ardalis.Specification.EntityFrameworkCore" Version="9.3.1" />
+    <PackageVersion Include="Ardalis.Specification.EntityFrameworkCore" Version="10.0.0" />
     <PackageVersion Include="Blazored.LocalStorage" Version="4.5.0" />
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <PackageVersion Include="Humanizer.Core.fa" Version="3.0.10" />
@@ -24,20 +24,20 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Tools" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.11.1" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageVersion Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets" Version="1.23.0" />
     <PackageVersion Include="Net.Codecrete.QrCodeGenerator" Version="3.2.1" />
-    <PackageVersion Include="Rebus" Version="8.9.5" />
+    <PackageVersion Include="Rebus" Version="8.11.0" />
     <PackageVersion Include="Rebus.ServiceProvider" Version="10.8.0" />
     <PackageVersion Include="Rebus.SqlServer" Version="8.4.2" />
-    <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
-    <PackageVersion Include="Serilog.Settings.Configuration" Version="10.0.1" />
+    <PackageVersion Include="Serilog.AspNetCore" Version="11.0.0" />
+    <PackageVersion Include="Serilog.Settings.Configuration" Version="11.0.0" />
     <PackageVersion Include="Serilog.Sinks.Async" Version="2.1.0" />
-    <PackageVersion Include="Serilog.Sinks.MSSqlServer" Version="10.0.0" />
+    <PackageVersion Include="Serilog.Sinks.MSSqlServer" Version="10.0.1" />
     <PackageVersion Include="Serilog.UI" Version="4.0.0" />
     <PackageVersion Include="Serilog.UI.MsSqlServerProvider" Version="4.0.0" />
     <PackageVersion Include="WebPush" Version="1.0.13" />
-    <PackageVersion Include="Swashbuckle.AspNetCore" Version="11.0.0" />
+    <PackageVersion Include="Swashbuckle.AspNetCore" Version="11.0.1" />
     <!-- SqlClient still requests the vulnerable 9.x dependency; pin its supported .NET 11 replacement. -->
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />

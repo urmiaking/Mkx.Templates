@@ -4,7 +4,7 @@
 
 ## Prerequisites
 
-Install .NET 11 SDK. `global.json` selects a stable 10.0 feature band. Node.js 22+ runs the dependency-free PWA tests. SQL Server is required to run the application; integration tests use isolated in-memory SQLite and need no external database. Optional local SQL setup requires Docker with Linux containers.
+Install .NET SDK 11.0.100 or a later .NET 11 feature band, as selected by `global.json`. Node.js 22+ runs the dependency-free PWA tests. SQL Server is required to run the application; integration tests use isolated in-memory SQLite and need no external database. Optional local SQL setup requires Docker with Linux containers.
 
 ## Local start
 
@@ -53,13 +53,13 @@ Use the HTTPS URL printed by the launch profile. Development applies pending mig
 ./scripts/verify.ps1
 ```
 
-This builds Release, executes .NET tests, fails when no tests run, and runs PWA behavior tests. From the generated root, `dotnet build Mkx.Templates.slnx` and `dotnet test --solution Mkx.Templates.slnx` are the quick checks. `global.json` selects Microsoft.Testing.Platform for xUnit package 4.x; VSTest runner options such as `--logger` do not apply. The reference starts at `src/Client/Mkx.Templates.Client/Pages/SampleItems.razor` and is mapped in [DEVELOPMENT_GUIDE.md](docs/ai/DEVELOPMENT_GUIDE.md).
+This builds Release, executes .NET tests, fails when no tests run, and runs Node tests for PWA, Web Push, OTP, appearance, startup and CAPTCHA. From the generated root, `dotnet build Mkx.Templates.slnx` and `dotnet test --solution Mkx.Templates.slnx` are the quick checks. `global.json` selects Microsoft.Testing.Platform for xUnit package 4.x; VSTest runner options such as `--logger` do not apply. The reference starts at `src/Client/Mkx.Templates.Client/Pages/SampleItems.razor` and is mapped in [DEVELOPMENT_GUIDE.md](docs/ai/DEVELOPMENT_GUIDE.md).
 
 ## Production configuration
 
 Override the local SQL connection for the deployment host, using `ConnectionStrings:Mkx.Templates` in your deployment configuration or the environment variable `ConnectionStrings__Mkx.Templates`. User-secrets are loaded automatically only in Development. Configure TLS and trusted reverse proxies. Production defaults disable automatic migrations and seeding; SQL logging/UI is enabled by default. Apply a reviewed migration script/bundle with deployment credentials before starting the application. `/health/live` checks the host; `/health/ready` checks database connectivity and pending migrations. Use [OPERATIONS.md](docs/ai/OPERATIONS.md) for deployment, SMS, feature flags and optional integrations.
 
-PWA registration is production-only and controlled by `Features:Pwa`. It caches public static assets and shows an offline information page; authenticated workflows require a connection. Updates wait for a user action. The UI defaults to opaque surfaces on phones and automatically respects the operating system reduced-motion preference.
+PWA registration is production-only and controlled by `Features:Pwa`. It caches public static assets and shows an offline information page; authenticated workflows require a connection. An updated worker activates automatically when the current page is safe to reload. Dirty editors defer the update and reload until changes are resolved. The UI defaults to opaque surfaces on phones and automatically respects the operating system reduced-motion preference.
 
 The workspace uses local Vazirmatn with IRANSans as fallback. Its light theme follows the navy/teal reference; dark mode uses charcoal surfaces and saturated jade accents. The fixed desktop sidebar, mobile central action, full-height notification panel and centered authentication card share the same tokens. `UiOtpField` provides the reference’s six-cell presentation for recovery, phone verification and authenticator setup. Vazirmatn’s SIL OFL license is bundled under `wwwroot/fonts/vazir/OFL.txt`.
 

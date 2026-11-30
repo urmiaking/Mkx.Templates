@@ -27,7 +27,7 @@ function worker() {
     return { stores, cache, dispatch, get skipped() { return skipped; }, goOffline: () => { offline = true; } };
 }
 const request = (path, extra = {}) => ({ method: 'GET', mode: 'cors', url: new URL(path, 'https://example.test').href, ...extra });
-test('installation never activates a waiting worker automatically', async () => { const app = worker(); await app.dispatch('install'); assert.equal(app.skipped,0); await app.dispatch('message',{data:{action:'ignored'}}); assert.equal(app.skipped,0); await app.dispatch('message',{data:{action:'activateUpdate'}}); assert.equal(app.skipped,1); });
+test('worker activates when the page sends the safe activation message', async () => { const app = worker(); await app.dispatch('install'); assert.equal(app.skipped,0); await app.dispatch('message',{data:{action:'ignored'}}); assert.equal(app.skipped,0); await app.dispatch('message',{data:{action:'activateUpdate'}}); assert.equal(app.skipped,1); });
 test('activation deletes only obsolete application caches', async () => { const app = worker(); app.cache('unrelated-app'); app.cache('Mkx.Templates-static-old'); await app.dispatch('install'); await app.dispatch('activate'); assert.equal(app.stores.has('unrelated-app'),true); assert.equal(app.stores.has('Mkx.Templates-static-old'),false); assert.equal(app.stores.has('Mkx.Templates-static-test-build'),true); });
 test('API, account, writes, logs and cross-origin requests bypass caching', async () => {
     const app = worker();
@@ -47,23 +47,82 @@ test('offline navigation uses public fallback and never a saved authenticated sh
     assert.equal(app.stores.get('Mkx.Templates-static-test-build').has('https://example.test/users'),false);
     app.goOffline(); const response = await app.dispatch('fetch',{request:request('/users',{mode:'navigate'})}); assert.equal(await response.text(),'offline-page');
 });
-test('helper waits for approval, protects dirty forms, and reloads only once', async () => {
-    const helper = readFileSync(new URL('../../src/Server/Mkx.Templates.Server/wwwroot/js/pwa-helper.js',import.meta.url),'utf8');
-    const handlers = new Map(), loadHandlers = [], panels = [], messages = [];
-    let reloads = 0, dirty = true, confirmed = false;
-    const waiting = { postMessage: message => messages.push(message) };
-    const createElement = () => ({ children: [], append(...children) { this.children.push(...children); }, setAttribute() {}, remove() { this.removed = true; } });
-    const document = { addEventListener() {}, querySelector: () => dirty ? {} : null,
-        getElementById: id => panels.find(panel => panel.id === id && !panel.removed), createElement,
-        body: { append(panel) { panels.push(panel); } } };
-    vm.runInNewContext(helper,{ document, confirm: () => confirmed,
-        navigator:{userAgent:'test',serviceWorker:{addEventListener:(name,action)=>handlers.set(name,action),register:async()=>({waiting,addEventListener(){}})}},
-        window:{addEventListener:(name,action)=>{if(name==='load')loadHandlers.push(action);}}, location:{reload:()=>reloads++},
-        sessionStorage:{getItem:()=>null,setItem(){}}, matchMedia:()=>({matches:false}) });
-    handlers.get('controllerchange')(); assert.equal(reloads,0);
-    await loadHandlers[0]();
-    const accept = panels[0].children[1];
-    await accept.onclick(); assert.equal(messages.length,0); assert.equal(panels[0].removed,undefined);
-    confirmed = true; await accept.onclick(); assert.equal(messages[0].action,'activateUpdate');
-    handlers.get('controllerchange')(); handlers.get('controllerchange')(); assert.equal(reloads,1);
+function page({ dirty = false, firstInstall = false, waiting = true } = {}) {
+    const helper = readFileSync(new URL('../../src/Server/Mkx.Templates.Server/wwwroot/js/pwa-helper.js', import.meta.url), 'utf8');
+    const handlers = new Map(), docHandlers = new Map(), loadHandlers = [], messages = [], timers = new Map();
+    const intervals = [], panels = [];
+    let reloads = 0, timerId = 0, checks = 0, now = 1000000;
+    const nextWorker = { state: 'installed', postMessage: message => messages.push(message) };
+    const registration = { waiting: waiting ? nextWorker : null, installing: null, addEventListener: (name, handler) => handlers.set(name, handler),
+        update: async () => { checks++; } };
+    const serviceWorker = { controller: firstInstall ? null : {}, addEventListener: (name, action) => handlers.set(name, action), register: async () => registration };
+    const document = { readyState: 'loading', addEventListener: (name, action) => docHandlers.set(name, action), querySelector: () => dirty ? {} : null,
+        getElementById: () => null, body: { append(panel) { panels.push(panel); } } };
+    vm.runInNewContext(helper, { document, navigator: { userAgent: 'test', serviceWorker },
+        window: { addEventListener: (name, action) => { if (name === 'load') loadHandlers.push(action); } },
+        location: { reload: () => reloads++ }, sessionStorage: { getItem: () => null, setItem() {} },
+        matchMedia: () => ({ matches: false }), Date: { now: () => now },
+        setTimeout: callback => { const id = ++timerId; timers.set(id, callback); return id; },
+        clearTimeout: id => timers.delete(id), setInterval: callback => intervals.push(callback) });
+    return {
+        messages, panels, registration, nextWorker, docHandlers, handlers,
+        start: () => loadHandlers[0](),
+        setDirty: value => { dirty = value; },
+        claim: worker => { serviceWorker.controller = worker; handlers.get('controllerchange')(); },
+        retry: () => { for (const [id, callback] of [...timers]) { timers.delete(id); callback(); } },
+        poll: async () => { now += 300000; await intervals[0](); },
+        get reloads() { return reloads; }, get checks() { return checks; }
+    };
+}
+test('helper activates clean updates automatically without a banner and reloads only once', async () => {
+    const app = page();
+    await app.start();
+    assert.equal(app.messages.length, 1);
+    assert.equal(app.messages[0].action, 'activateUpdate');
+    assert.equal(app.panels.length, 0);
+    assert.equal(app.reloads, 0);
+    app.claim(app.nextWorker);
+    app.claim(app.nextWorker);
+    assert.equal(app.reloads, 1);
+});
+test('helper defers activation and reload while edits or dialogs are active', async () => {
+    const app = page({ dirty: true });
+    await app.start();
+    assert.equal(app.messages.length, 0);
+    app.retry();
+    assert.equal(app.messages.length, 0);
+    app.setDirty(false);
+    app.retry();
+    assert.equal(app.messages.length, 1);
+    app.setDirty(true);
+    app.claim(app.nextWorker);
+    assert.equal(app.reloads, 0);
+    app.setDirty(false);
+    app.retry();
+    assert.equal(app.reloads, 1);
+});
+test('helper protects dirty native forms and handles activation from another tab', async () => {
+    const app = page({ waiting: false });
+    await app.start();
+    const form = { isConnected: true };
+    app.docHandlers.get('input')({ target: { closest: () => form } });
+    app.claim(app.nextWorker);
+    app.retry();
+    assert.equal(app.reloads, 0);
+    form.isConnected = false;
+    app.retry();
+    assert.equal(app.reloads, 1);
+});
+test('initial service worker claim does not reload; periodic checks discover later releases', async () => {
+    const app = page({ firstInstall: true, waiting: false });
+    await app.start();
+    app.claim({});
+    assert.equal(app.reloads, 0);
+    app.registration.waiting = app.nextWorker;
+    await app.poll();
+    await app.poll();
+    assert.equal(app.checks, 2);
+    assert.equal(app.messages.length, 1);
+    app.claim(app.nextWorker);
+    assert.equal(app.reloads, 1);
 });

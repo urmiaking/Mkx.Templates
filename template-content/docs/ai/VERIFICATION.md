@@ -8,7 +8,7 @@ dotnet test --solution Mkx.Templates.slnx
 ./scripts/verify.ps1
 ```
 
-verify.ps1 builds Release, executes tests using the Microsoft.Testing.Platform runner selected by global.json, generates TRX with xUnit's built-in reporter, checks TRX executed count >0 and runs dependency-free Node PWA, OTP and appearance behavior tests. Run these commands from the generated solution root; SDK test-runner selection depends on the current directory. Root packaging verification separately performs pack -> inspect -> isolated install -> generate/build/test both Acme.Starter (sample included) and Acme.Minimal (`--IncludeSample false`), rejecting leaked sample source in the minimal variant. An exit code zero with zero discovered tests is a failure. The SQL Server model/snapshot and migration-script checks run without opening a database connection; they also assert sample table inclusion/omission.
+verify.ps1 builds Release, executes tests using the Microsoft.Testing.Platform runner selected by global.json, generates TRX with xUnit's built-in reporter, checks TRX executed count >0 and runs dependency-free Node tests for PWA, Web Push, OTP submission, appearance, startup progress and login CAPTCHA. Run these commands from the generated solution root; SDK test-runner selection depends on the current directory. Root packaging verification separately performs pack -> inspect -> isolated install -> generate/build/test both Acme.Starter (sample included) and Acme.Minimal (`--IncludeSample false`), rejecting leaked sample source in the minimal variant. An exit code zero with zero discovered tests is a failure. The SQL Server model/snapshot and migration-script checks run without opening a database connection; they also assert sample table inclusion/omission.
 
 | Change | Required evidence |
 |---|---|
@@ -19,7 +19,7 @@ verify.ps1 builds Release, executes tests using the Microsoft.Testing.Platform r
 | EF schema | Inspected Up/Down, persistence test, no pending model changes; actual SQL deployment where available |
 | UI | Navigate real flow; loading/empty/error/retry, save failure retained, duplicate submit and dirty cancel |
 | Responsive/style | Fixed desktop sidebar after refresh, mobile overlay and raised center action, light/dark, keyboard, OS reduced motion and dialog scroll |
-| PWA | Cache allowlist/privacy, own-prefix cleanup, offline fallback, deliberate update and dirty guard |
+| PWA | Cache allowlist/privacy, own-prefix cleanup, offline fallback, automatic update, single reload, first-install behavior and dirty guard |
 | Deployment | Configuration, migration strategy, health and image startup when Docker is available |
 
 The SQLite integration suite uses actual repositories/validators/mapping and MVC middleware, with a test-only authentication scheme and a separate database per factory. Test classes run serially because concurrent SQLite in-memory host creation can race during provider collation initialization; keep test isolation and deterministic CI runs. It is not proof of SQL Server migration compatibility; inspect/generate the SQL migration script too.

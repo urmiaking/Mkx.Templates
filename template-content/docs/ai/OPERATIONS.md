@@ -8,7 +8,7 @@
 | Database:ApplyMigrationsOnStartup | false in production; true in Development |
 | Database:SeedOnStartup | false in production; true in Development |
 | BootstrapAdmin:Enabled | false; when enabled requires Username/Password secrets |
-| Features:Pwa | true; registration only outside Development |
+| Features:Pwa | true; registration only outside Development; updates activate automatically when the current page is safe to reload |
 | Logging:UseSqlStore | true; enables both SQL sink and protected log UI when true |
 | ReverseProxy:KnownProxies | explicit trusted IPs; keep framework loopback defaults, never trust arbitrary forwarded addresses |
 | Sms:Endpoint | empty; SMS workflows fail rather than pretend to send |

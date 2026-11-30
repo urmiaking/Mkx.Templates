@@ -84,16 +84,72 @@ public sealed class DialogService
         return (await session.Result).Canceled ? null : true;
     }
 }
-public sealed record ToastMessage(Guid Id, string Message, Severity Severity);
-public sealed class ToastService
+public sealed record ToastMessage(Guid Id, string Message, Severity Severity, bool IsDismissing = false);
+public sealed class ToastService : IDisposable
 {
-    public List<ToastMessage> Messages { get; } = [];
+    private static readonly TimeSpan VisibleDuration = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan FadeDuration = TimeSpan.FromMilliseconds(250);
+    private readonly Lock _gate = new();
+    private readonly List<ToastMessage> _messages = [];
+    private readonly CancellationTokenSource _lifetime = new();
+    private bool _disposed;
+
+    public IReadOnlyList<ToastMessage> Messages
+    {
+        get { lock (_gate) return _messages.ToArray(); }
+    }
+
     public event Action? Changed;
+
     public void Add(string message, Severity severity)
     {
-        if (Messages.Count >= 4) Messages.RemoveAt(0);
-        Messages.Add(new(Guid.NewGuid(), message, severity));
+        var toast = new ToastMessage(Guid.NewGuid(), message, severity);
+        CancellationToken cancellationToken;
+        lock (_gate)
+        {
+            if (_disposed) return;
+            if (_messages.Count >= 4) _messages.RemoveAt(0);
+            _messages.Add(toast);
+            cancellationToken = _lifetime.Token;
+        }
         Changed?.Invoke();
+        _ = ExpireAsync(toast.Id, cancellationToken);
     }
-    public void Dismiss(Guid id) { Messages.RemoveAll(x => x.Id == id); Changed?.Invoke(); }
+
+    private async Task ExpireAsync(Guid id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(VisibleDuration, cancellationToken);
+            lock (_gate)
+            {
+                var index = _messages.FindIndex(x => x.Id == id);
+                if (_disposed || index < 0) return;
+                _messages[index] = _messages[index] with { IsDismissing = true };
+            }
+            Changed?.Invoke();
+            await Task.Delay(FadeDuration, cancellationToken);
+            Dismiss(id);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+    }
+
+    public void Dismiss(Guid id)
+    {
+        bool removed;
+        lock (_gate) removed = !_disposed && _messages.RemoveAll(x => x.Id == id) > 0;
+        if (removed) Changed?.Invoke();
+    }
+
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _messages.Clear();
+        }
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
 }

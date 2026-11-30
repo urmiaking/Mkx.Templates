@@ -29,7 +29,7 @@ self.addEventListener('fetch', event => {
     }).catch(() => {}));
     event.respondWith(network.catch(async () => (await (await caches.open(CACHE_NAME)).match(request)) || Response.error()));
 });
-// Waiting workers activate only after a deliberate user action.
+// The page requests activation automatically when it is safe to reload.
 self.addEventListener('message', event => {
     if (event.data?.action === 'activateUpdate') event.waitUntil(self.skipWaiting());
 });

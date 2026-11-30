@@ -3,13 +3,13 @@
   <PropertyGroup>
     <PackageType>Template</PackageType>
     <PackageId>Mkx.Templates.Blazor</PackageId>
-    <PackageVersion>2.0.0</PackageVersion>
+    <PackageVersion>2.0.32</PackageVersion>
     <Title>Mkx Blazor Solution Template</Title>
     <Authors>Mkx</Authors>
     <Description>Visual Studio / dotnet new template for a Blazor solution using .NET 11 and .slnx.</Description>
     <PackageTags>dotnet-new;templates;blazor;slnx;net11</PackageTags>
     
-    <TargetFramework>netstandard2.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>icon.png</PackageIcon>
     <IncludeContentInPack>true</IncludeContentInPack>
