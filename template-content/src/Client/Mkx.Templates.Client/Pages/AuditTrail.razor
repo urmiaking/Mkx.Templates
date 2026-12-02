@@ -43,7 +43,7 @@
             </button>
 </div>
         <div class="log-columns" aria-hidden="true"><span>عملیات</span><span>موجودیت و انجام‌دهنده</span><span>زمان عملیات</span><span>جزئیات</span></div></div>
-        <div @key="_filterRevision" class="log-scroll @(_filterRevision > 0 ? "log-filtered" : null)"
+        <div @key="_filterRevision" class="log-scroll @(_listLoaded && !_listError ? "log-filtered" : null)"
              role="region" aria-label="رویدادهای ثبت‌شده" aria-busy="@(!_listLoaded ? "true" : "false")">
             @if (!_listLoaded)
             {
