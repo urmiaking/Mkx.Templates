@@ -22,9 +22,9 @@ public class UserManagementController(IUserManagementService service) : ApiContr
 
     [HttpGet(ApiRoutes.UserManagement.GetUsers)]
     [Authorize(Policy = AppPolicies.Users.View)]
-    public async Task<IActionResult> GetUsersAsync([FromQuery] RequestFilter filter, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> GetUsersAsync([FromQuery] RequestFilter filter, [FromQuery] UserBrowse browse, CancellationToken cancellationToken = default)
     {
-        var users = await service.GetUsersAsync(filter, cancellationToken);
+        var users = await service.GetUsersAsync(filter, cancellationToken, browse);
         return Ok(users);
     }
 

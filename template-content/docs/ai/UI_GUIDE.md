@@ -45,6 +45,8 @@ MainLayout supplies a skip link and stable `#main-content` route-focus target. T
 
 Account overview combines profile rows, security tiles and a separate sign-out section. Page entry applies on phones, tablets and desktop: 340ms opacity with 380–500ms coordinated header/body reveals, including tables and toolbars inside `account-body`. Home uses the same grouped entry for its layout and guide. Keep page motion rules outside layout breakpoint queries so changing viewport does not disable them. Animate the shared body once rather than stacking panel/row entrances, and never key/remount routed content to replay motion. Controls keep brief interaction feedback. Respect `prefers-reduced-motion` automatically on every screen size. Avoid blur, continuous decorative motion, transition:all and layout animation.
 
+Users, audit history and system logs use the same `AccountShell` header and body entry. Activity list and count placeholders are static within the animated body. Both activity lists reveal their initial and filtered results with the same animation; live refresh does not replay entry.
+
 The theme button passes its element to ThemeService. On browsers supporting same-document View Transitions, dark mode expands as an 800ms circle from the button center to the furthest viewport corner. Returning to light reverses the motion and easing: the old dark snapshot contracts back into the button, with light already underneath. Keep the dark snapshot on top in both directions. Hold the clip with `fill: both` until `ViewTransition.finished`, then cancel the retained animation to release it; clearing the clip at animation completion can flash the entire old dark snapshot before the browser removes it. System/initial appearance, reduced motion and unsupported browsers apply immediately. Keep the snapshot CSS scoped to the theme transition, suppress competing control transitions during the reveal, and disable duplicate toggles until it completes. Appearance still persists when local storage is available.
 
 ## Settings workspace
@@ -63,3 +65,6 @@ Explicit palette changes use the same root snapshot helper as light/dark, reveal
 
 ## Verification
 Run `scripts/verify.ps1`, then inspect desktop/mobile, light/dark, keyboard and reduced motion. Exercise SSR login/recovery field mapping, OTP request/cooldown/verification, interactive forms, sorting/search/page changes, failed save retry, dirty cancel, nested confirmation, modal focus and notification overlay. Build success alone does not prove browser behavior.
+
+
+User administration uses the shared sticky activity toolbar and mobile filter dialog with role and direct-claim filters on the server before pagination. UiCardList incrementally loads bounded batches with document scrolling, retry and cancellation, desktop rows and compact mobile cards. The role badge appears beside the user identity and long labels truncate with full title text; claims count shares the action row. Role administration uses the same toolbar, desktop rows and compact cards; its bounded built-in role list is filtered locally. Keep UiTable for existing paginated sample and other consumers.

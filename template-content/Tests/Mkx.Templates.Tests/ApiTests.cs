@@ -354,6 +354,50 @@ public class ApiTests
         Assert.Equal("rollback-test", after.UserName);
     }
     [Fact]
+    public async Task UserFiltersApplyBeforePaginationAndPreserveAuthorization()
+    {
+        using var host = new TestHost();
+        using var client = host.Client(AppPolicies.Users.View);
+        using var scope = host.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<AppRole>>();
+        foreach (var name in new[] { "Users", "Administrators" })
+            if (!await roles.RoleExistsAsync(name)) Assert.True((await roles.CreateAsync(new AppRole(name))).Succeeded);
+
+        var a = new AppUser("Browse A", "browse-a");
+        var b = new AppUser("Browse B", "browse-b");
+        var c = new AppUser("Browse C", "browse-c");
+        var d = new AppUser("Browse D", "browse-d");
+        foreach (var user in new[] { a, b, c, d })
+            Assert.True((await users.CreateAsync(user)).Succeeded);
+        Assert.True((await users.AddToRoleAsync(a, "Users")).Succeeded);
+        Assert.True((await users.AddToRoleAsync(b, "Users")).Succeeded);
+        Assert.True((await users.AddToRoleAsync(c, "Administrators")).Succeeded);
+        Assert.True((await users.AddClaimAsync(a, new Claim(AppPolicies.Users.View, ""))).Succeeded);
+        Assert.True((await users.AddClaimAsync(c, new Claim(AppPolicies.Users.View, ""))).Succeeded);
+        async Task<PagedList<UserDto>> Read(RequestFilter filter, UserBrowse? browse = null) =>
+            (await client.GetFromJsonAsync<PagedList<UserDto>>(ApiUrls.UserManagement.GetUsers(filter, browse), Token))!;
+
+        var all = await Read(new(Search: "browse-"));
+        Assert.Equal(4, all.Total);
+        var page = await Read(new(Take: 1, Search: "browse-"), new(Role: "Users"));
+        Assert.Equal(2, page.Total);
+        Assert.Equal(a.Id, Assert.Single(page.Data).Id);
+        var second = await Read(new(Skip: 1, Take: 1, Search: "browse-"), new(Role: "Users"));
+        Assert.Equal(b.Id, Assert.Single(second.Data).Id);
+        var combined = await Read(new(Search: "browse-"), new("Users", true));
+        Assert.Equal(a.Id, Assert.Single(combined.Data).Id);
+        Assert.Equal(1, combined.Total);
+        var withoutClaims = await Read(new(Search: "browse-"), new("Users", false));
+        Assert.Equal(b.Id, Assert.Single(withoutClaims.Data).Id);
+        var noRole = await Read(new(Search: "browse-"), new("none"));
+        Assert.Equal(d.Id, Assert.Single(noRole.Data).Id);
+        using var denied = host.Client("Authenticated");
+        using var forbidden = await denied.GetAsync(ApiUrls.UserManagement.GetUsers(new(), new("Users")), Token);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+    }
+
+    [Fact]
     public async Task UserManagementCanRenameUserAndUpdateProfile()
     {
         using var host = new TestHost();

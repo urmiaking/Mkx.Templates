@@ -1,3 +1,4 @@
+using Mkx.Templates.Shared.DTOs.Users;
 using Mkx.Templates.Sdk.Server.Shared.Data;
 using Mkx.Templates.Sdk.Shared.Extensions;
 
@@ -136,7 +137,11 @@ public static class ApiUrls
 
     public static class UserManagement
     {
-        public static string GetUsers(RequestFilter filter) => BuildUrl(ApiRoutes.UserManagement.Base, ApiRoutes.UserManagement.GetUsers).AppendQueryString(filter.Normalize());
+        public static string GetUsers(RequestFilter filter, UserBrowse? browse = null)
+        {
+            var url = BuildUrl(ApiRoutes.UserManagement.Base, ApiRoutes.UserManagement.GetUsers).AppendQueryString(filter.Normalize());
+            return browse is null ? url : url.AppendQueryString(browse);
+        }
         public static string GetUserById(Guid id) => BuildUrl(ApiRoutes.UserManagement.Base, ApiRoutes.UserManagement.GetUserById).FormatRoute(new { id });
         public static string CreateUser() => BuildUrl(ApiRoutes.UserManagement.Base, ApiRoutes.UserManagement.CreateUser);
         public static string UpdateUser() => BuildUrl(ApiRoutes.UserManagement.Base, ApiRoutes.UserManagement.UpdateUser);
@@ -149,4 +154,3 @@ public static class ApiUrls
         public static string Enabled() => BuildUrl(ApiRoutes.UserManagement.Base, ApiRoutes.UserManagement.Enabled);
     }
 }
-

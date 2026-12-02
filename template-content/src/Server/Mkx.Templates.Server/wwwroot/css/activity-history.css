@@ -262,7 +262,8 @@
 
 .log-initial-skeleton {
     position: absolute;
-    inset: 0 0 auto;
+    inset: 0;
+    overflow: clip;
     pointer-events: none;
 }
 
@@ -278,7 +279,6 @@
     height: .8rem;
     border-radius: 8px;
     background: var(--ui-soft);
-    animation: log-skeleton-pulse 1.3s ease-in-out infinite alternate;
 }
 
 .log-level-skeleton span:first-child { width: 55%; }
@@ -293,7 +293,10 @@
     margin-top: 16px;
 }
 
-.log-detail-skeleton span { height: 44px; }
+.log-detail-skeleton span {
+    height: 44px;
+    animation: log-skeleton-pulse 1.3s ease-in-out infinite alternate;
+}
 
 @keyframes log-skeleton-pulse {
     to { opacity: .5; }
@@ -479,7 +482,7 @@
 @media (prefers-reduced-motion: reduce) {
     .log-overlay .log-detail-panel .ui-modal-panel,
     .log-filtered:has(.log-row:not(.log-skeleton-row)),
-    .log-level-skeleton span, .log-skeleton-row span, .log-detail-skeleton span { animation: none; }
+    .log-detail-skeleton span { animation: none; }
     .log-level, .log-level-track > span { transition: none; }
 }
 
@@ -532,4 +535,141 @@
     .log-mobile-filter { display: inline-grid; place-items: center; position: relative; width: 44px; height: 44px; padding: 0; }
     .log-filter-count { position: absolute; inset-block-start: 2px; inset-inline-end: 2px; min-width: 16px; height: 16px; padding-inline: 2px; border-radius: 50%; background: var(--ui-primary); color: #fff; font-size: .7rem; line-height: 16px; text-align: center; }
     .log-sticky-toolbar { border-bottom: 1px solid var(--ui-border); }
+}
+
+/* User administration uses the same natural scrolling and sticky controls.
+   UiCardList remains the bounded, variable-height incremental loading engine. */
+.users-list { container-type: inline-size; }
+.users-list .users-filters { grid-template-columns: minmax(0, 1.8fr) minmax(112px, 1fr) minmax(118px, 1fr) auto; }
+.users-record-list { gap: 0; }
+.users-record-list > .ui-list-summary { padding: 8px 18px; }
+.users-record-list > .ui-card-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.users-list .users-columns,
+.users-record-list .ui-record-card:not(.ui-record-skeleton) {
+    grid-template-columns: minmax(130px, 1.4fr) minmax(108px, 1.25fr) minmax(92px, 1fr) minmax(85px, .7fr) 112px;
+    align-items: center;
+    gap: 10px;
+    padding-inline: 18px;
+}
+.users-record-list .ui-record-card:not(.ui-record-skeleton) {
+    display: grid;
+    min-height: 80px;
+    padding-block: 12px;
+    border: 0;
+    border-bottom: 1px solid var(--ui-border);
+    border-radius: 0;
+    box-shadow: none;
+    content-visibility: visible;
+}
+.users-record-list .ui-record-card:not(.ui-record-skeleton):hover { background: color-mix(in srgb, var(--ui-link) 4%, var(--ui-surface)); }
+.users-record-list .ui-record-card > * { min-width: 0; }
+.users-record-list .users-identity-inner { min-width: 0; }
+.users-record-list .users-identity-inner > div { min-width: 0; }
+.users-record-list .users-name, .users-record-list .users-username { margin: 0; overflow-wrap: anywhere; }
+.users-record-list .users-contact bdi { overflow-wrap: anywhere; min-width: 0; }
+.users-record-list .users-contact .ui-icon { flex: none; }
+.users-record-list .ui-record-field > .users-mobile-label { display: none; }
+.users-record-list .users-actions { margin: 0; padding: 0; border: 0; justify-content: flex-start; }
+.users-record-list .users-actions .ui-icon-button { width: 34px; height: 38px; padding: 4px; }
+.users-record-list .ui-record-skeleton { border: 0; border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--ui-border); min-height: 80px; }
+.users-record-list .ui-list-end, .users-record-list .ui-list-message { padding: 14px; }
+@container (max-width: 680px) {
+    .users-list .users-columns { display: none; }
+    .users-list .users-filters { grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; padding: 10px 12px; }
+    .users-list .users-filters > .ui-field:first-child { grid-column: auto; }
+    .users-list .users-filters > .users-desktop-filter, .users-list .users-filters > .log-desktop-reset { display: none; }
+    .users-list .log-mobile-filter { display: inline-grid; place-items: center; position: relative; width: 44px; height: 44px; padding: 0; }
+    .users-list .log-filter-count { position: absolute; inset-block-start: 2px; inset-inline-end: 2px; min-width: 16px; height: 16px; padding-inline: 2px; border-radius: 50%; background: var(--ui-primary); color: #fff; font-size: .7rem; line-height: 16px; text-align: center; }
+    .users-record-list > .ui-card-grid { gap: 8px; padding: 0 10px 8px; }
+    .users-record-list .ui-record-card:not(.ui-record-skeleton) {
+        grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+        grid-template-areas: "identity role" "contact contact" "claims actions";
+        padding: 10px 12px; gap: 6px 8px; align-items: center;
+        border: 1px solid var(--ui-border); border-radius: var(--ui-radius); box-shadow: var(--ui-shadow);
+    }
+    .users-record-list .users-identity { grid-area: identity; }
+    .users-record-list .users-identity-inner .ui-avatar { width: 34px; height: 34px; border-radius: 10px; }
+    .users-record-list .users-name, .users-record-list .users-username { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .users-record-list .users-roles { grid-area: role; justify-self: end; max-width: 100px; }
+    .users-record-list .users-contact { grid-area: contact; }
+    .users-record-list .users-contact > div { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+    .users-record-list .users-contact-value { min-width: 0; }
+    .users-record-list .users-claims { grid-area: claims; }
+    .users-record-list .users-actions { grid-area: actions; justify-content: flex-end; }
+    .users-record-list .users-actions > div { gap: 0 !important; }
+    .users-record-list .users-claims-chip { padding: 3px 7px; }
+    .users-record-list .users-actions .ui-icon-button { width: 44px; height: 44px; }
+    .users-record-list .ui-record-skeleton { min-height: 116px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius); }
+}
+@media (max-width: 959px) {
+    .users-list .users-filters { grid-template-columns: minmax(0, 1fr) 44px; }
+}
+
+
+.users-record-list .ui-record-field > .users-role-chip,
+.users-record-list .ui-record-field > .users-claims-chip {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    margin: 0;
+    white-space: nowrap;
+    font-size: .75rem;
+}
+.users-record-list .users-role-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.users-record-list .users-identity-inner { width: 100%; }
+.users-record-list .users-contact p { margin: 0; }
+
+/* Role administration shares the same list surface, toolbar and row/card rhythm. */
+.role-directory { container-type: inline-size; }
+.role-directory .role-columns, .role-directory-row {
+    display: grid;
+    grid-template-columns: minmax(120px, 1.5fr) minmax(64px, .65fr) minmax(85px, .8fr) minmax(130px, auto);
+    align-items: center;
+    gap: 10px;
+    padding-inline: 18px;
+}
+.role-directory-row {
+    min-height: 80px;
+    padding-block: 12px;
+    border-bottom: 1px solid var(--ui-border);
+}
+.role-directory-row:last-child { border-bottom: 0; }
+.role-directory-row:hover, .role-directory-row:focus-within { background: color-mix(in srgb, var(--ui-link) 4%, var(--ui-surface)); }
+.role-directory-row > * { min-width: 0; }
+.role-directory .role-identity { gap: 10px; }
+.role-directory .role-mark { width: 36px; height: 36px; border-radius: 10px; }
+.role-directory-name { min-width: 0; }
+.role-directory-name h3 { margin: 0; font-size: .86rem; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.role-directory-name .role-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.role-directory-stat { color: var(--ui-text-secondary); font-size: .76rem; }
+.role-directory-stat strong { color: var(--ui-heading); font-size: .88rem; font-variant-numeric: tabular-nums; }
+.role-directory-stat .role-mobile-label { display: none; }
+.role-directory .role-action .ui-button { min-height: 40px; font-size: .77rem; padding-inline: 10px; }
+.role-directory .ui-empty, .role-directory .ui-alert { margin: 12px; }
+.role-action-short { display: none; }
+@container (max-width: 680px) {
+    .role-directory .role-columns { display: none; }
+    .role-directory .role-filters { grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; padding: 10px 12px; }
+    .role-directory .role-filters .ui-field:first-child { grid-column: auto; }
+    .role-directory .role-filters > .log-desktop-period, .role-directory .role-filters > .log-desktop-reset { display: none; }
+    .role-directory .log-mobile-filter { display: inline-grid; place-items: center; position: relative; width: 44px; height: 44px; padding: 0; }
+    .role-directory .log-filter-count { position: absolute; inset-block-start: 2px; inset-inline-end: 2px; min-width: 16px; height: 16px; padding-inline: 2px; border-radius: 50%; background: var(--ui-primary); color: #fff; font-size: .7rem; line-height: 16px; text-align: center; }
+    .role-directory-rows { display: grid; gap: 8px; padding: 8px 10px; }
+    .role-directory-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: "identity action" "members permissions";
+        gap: 8px; min-height: 0; padding: 10px 12px;
+        border: 1px solid var(--ui-border); border-radius: var(--ui-radius); box-shadow: var(--ui-shadow);
+    }
+    .role-directory-row:last-child { border-bottom: 1px solid var(--ui-border); }
+    .role-directory .role-identity { grid-area: identity; gap: 6px; }
+    .role-directory .role-action { grid-area: action; }
+    .role-directory .role-members { grid-area: members; }
+    .role-directory .role-permissions { grid-area: permissions; justify-self: end; }
+    .role-directory-stat .role-mobile-label { display: inline; margin-inline-end: 4px; }
+    .role-directory .role-action .ui-button { min-height: 44px; font-size: .72rem; padding-inline: 7px; }
+    .role-directory .role-action .ui-button .ui-icon { width: 14px; height: 14px; }
+    .role-action-full { display: none; }
+    .role-action-short { display: inline; }
+    .role-directory-row.log-skeleton-row { grid-template-areas: none; grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 82px; }
 }

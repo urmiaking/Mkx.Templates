@@ -25,52 +25,69 @@
 else
 {
     <AccountShell Title="کاربران و دسترسی‌ها" Description="حساب‌های کاربری، نقش‌ها و سطوح دسترسی را مدیریت کنید." Eyebrow="مدیریت سامانه">
-<Actions><UiButton Variant="Variant.Outlined" StartIcon="key" Href="@ClientRoutes.Users.RoleClaims">دسترسی نقش‌ها</UiButton><AuthorizeView Policy="@AppPolicies.Users.Manage"><UiButton Variant="Variant.Filled" StartIcon="plus" OnClick="OpenAddUserDialog">افزودن کاربر</UiButton></AuthorizeView></Actions>
+<Actions><AuthorizeView Policy="@AppPolicies.Users.Manage"><UiButton Variant="Variant.Filled" StartIcon="plus" OnClick="OpenAddUserDialog">افزودن کاربر</UiButton></AuthorizeView></Actions>
 <ChildContent>
-        <section class="ui-panel pa-4 rounded-lg ">
-            <div class="d-flex align-center justify-space-between mb-4 gap-4 flex-wrap">
-                <UiTextField Label="جستجوی کاربران" Value="@_searchQuery" ValueChanged="SearchChanged" DebounceInterval="350"
-                              Placeholder="جستجو بر اساس نام، نام کاربری یا ایمیل..."
-                              Class="flex-grow-1"
-                              Style="max-width: 400px;" />
+        <section class="log-list users-list" aria-label="فهرست کاربران">
+            <div class="log-list-heading"><h2>فهرست کاربران</h2></div>
+            <div class="log-sticky-toolbar">
+                <div class="log-filters users-filters">
+                    <UiTextField Label="جست‌وجو" Value="@_searchQuery" ValueChanged="SearchChanged" DebounceInterval="350"
+                                 Placeholder="نام، نام کاربری، ایمیل یا تلفن" MaxLength="200" />
+                    <div class="log-desktop-period users-desktop-filter">
+                        <UiSelect T="string" Label="نقش" Value="@_role" ValueChanged="RoleChanged" ShowPlaceholder="false">
+                            <option value="">همه نقش‌ها</option>
+                            @foreach (var role in BuiltinRoles.Roles) { <option value="@role">@role.GetRoleName()</option> }
+                            <option value="none">بدون نقش</option>
+                        </UiSelect>
+                    </div>
+                    <div class="log-desktop-period users-desktop-filter">
+                        <UiSelect T="string" Label="دسترسی مستقیم" Value="@_claims" ValueChanged="ClaimsChanged" ShowPlaceholder="false">
+                            <option value="">همه</option><option value="yes">دارای دسترسی</option><option value="no">بدون دسترسی</option>
+                        </UiSelect>
+                    </div>
+                    @if (HasFilters)
+                    {
+                        <UiButton Class="log-desktop-reset" StartIcon="close" OnClick="ResetFilters">پاک کردن فیلترها</UiButton>
+                    }
+                    <button type="button" class="ui-button ui-button-outlined ui-color-primary log-mobile-filter" @onclick="OpenFilters"
+                            aria-label="@($"فیلترها، {ActiveFilterCount} فیلتر فعال")" aria-haspopup="dialog">
+                        <UiIcon Icon="filter" />
+                        @if (ActiveFilterCount > 0) { <span class="log-filter-count">@ActiveFilterCount</span> }
+                    </button>
+                </div>
+                <div class="log-columns users-columns" aria-hidden="true">
+                    <span>کاربر</span><span>اطلاعات تماس</span><span>نقش‌ها</span><span>دسترسی مستقیم</span><span>عملیات</span>
+                </div>
             </div>
 
             @if (_loadFailed) { <div class="ui-alert ui-alert-error" role="alert">@LastRequestError <UiButton OnClick="LoadUsersAsync" Disabled="IsBusy">تلاش دوباره</UiButton></div> }
-            <UiTable T="UserDto" @ref="_table" ServerData="LoadPageAsync" RowsPerPage="25">
-                <HeaderContent>
-                    <th>کاربر</th>
-                    <th>اطلاعات تماس</th>
-                    <th>نقش‌های سیستم</th>
-                    <th>دسترسی‌های مستقیم</th>
-                    <th style="text-align: left;">عملیات</th>
-                </HeaderContent>
-                <RowTemplate Context="user">
-                    <td data-label="کاربر">
-                        <div class="d-flex align-center gap-3">
+            <UiCardList T="UserDto" @ref="_table" ServerData="LoadPageAsync" BatchSize="20" Class="users-record-list" ItemKey="@(x => x.Id)" Label="کاربران">
+                <ItemTemplate Context="user">
+                    <header class="ui-record-header users-identity">
+                        <div class="d-flex align-center gap-2 users-identity-inner">
                             <span class="ui-avatar ui-color-secondary">
                                 @(Mkx.Templates.Sdk.Shared.Extensions.StringExtensions.GetInitialsWithPeriods(user.Name))
                             </span>
                             <div>
-                                <p class="fw-bold ui-type-subtitle2">@user.Name</p>
-                                <p class="ui-type-caption ui-color-secondary">@@@user.UserName</p>
+                                <p class="fw-bold ui-type-subtitle2 users-name" title="@user.Name">@user.Name</p>
+                                <p class="ui-type-caption ui-color-secondary users-username" title="@user.UserName"><bdi dir="ltr">@@@user.UserName</bdi></p>
                             </div>
                         </div>
-                    </td>
-
-                    <td data-label="اطلاعات تماس">
+                    </header>
+                    <div class="ui-record-field users-contact">
                         <div>
                             @if (!string.IsNullOrEmpty(user.Email))
                             {
-                                <div class="d-flex align-center gap-1">
+                                <div class="d-flex align-center gap-1 users-contact-value">
                                     <UiIcon Icon="mail" Color="Color.Secondary" />
-                                    <p class="ui-type-body2">@user.Email</p>
+                                    <bdi dir="ltr" class="ui-type-caption">@user.Email</bdi>
                                 </div>
                             }
                             @if (!string.IsNullOrEmpty(user.PhoneNumber))
                             {
-                                <div class="d-flex align-center gap-1">
+                                <div class="d-flex align-center gap-1 users-contact-value">
                                     <UiIcon Icon="phone" Color="Color.Secondary" />
-                                    <p class="ui-type-caption">@user.PhoneNumber</p>
+                                    <bdi dir="ltr" class="ui-type-caption">@user.PhoneNumber</bdi>
                                 </div>
                             }
                             @if (string.IsNullOrEmpty(user.Email) && string.IsNullOrEmpty(user.PhoneNumber))
@@ -78,31 +95,18 @@ else
                                 <p class="ui-type-caption ui-color-secondary">ثبت نشده</p>
                             }
                         </div>
-                    </td>
-
-                    <td data-label="نقش‌های سیستم">
-                        <div class="d-flex flex-wrap gap-1">
-                            @if (!user.Roles.Any())
-                            {
-                                <span class="ui-chip ui-color-secondary">بدون نقش</span>
-                            }
-                            else
-                            {
-                                @foreach (var role in user.Roles)
-                                {
-                                    <span class="ui-chip ui-color-default">@role.GetRoleName()</span>
-                                }
-                            }
-                        </div>
-                    </td>
-
-                    <td data-label="دسترسی‌های مستقیم">
-                        <span class="ui-chip ui-color-success">
-                            @user.DirectClaimsCount دسترسی اختصاصی
+                    </div>
+                    <div class="ui-record-field users-roles">
+                        <span class="ui-chip ui-color-default users-role-chip" title="@(user.Roles.Count == 0 ? "بدون نقش" : string.Join("، ", user.Roles.Select(role => role.GetRoleName())))">
+                            <span>@(user.Roles.Count == 0 ? "بدون نقش" : string.Join("، ", user.Roles.Select(role => role.GetRoleName())))</span>
                         </span>
-                    </td>
-
-                    <td data-label="عملیات" style="text-align: left;">
+                    </div>
+                    <div class="ui-record-field users-claims">
+                        <span class="ui-chip @(user.DirectClaimsCount > 0 ? "ui-color-success" : "ui-color-secondary") users-claims-chip" title="@($"{user.DirectClaimsCount} دسترسی مستقیم")">
+                            @user.DirectClaimsCount دسترسی
+                        </span>
+                    </div>
+                    <footer class="ui-record-actions users-actions">
                         <div class="d-flex align-center justify-end gap-1">
                             <AuthorizeView Policy="@AppPolicies.Users.ManageClaims" Context="authCtx1">
                                 <span title="تنظیم دسترسی‌های کاربر">
@@ -129,14 +133,34 @@ else
                                 }
                             </AuthorizeView>
                         </div>
-                    </td>
-                </RowTemplate>
+                    </footer>
+                </ItemTemplate>
                 <NoRecordsContent>
-                    <p class="pa-4 text-center ui-color-secondary">@(_loadFailed ? "دریافت اطلاعات انجام نشد." : "هیچ کاربری یافت نشد.")</p>
+                    <p class="pa-4 text-center ui-color-secondary">هیچ کاربری یافت نشد.</p>
                 </NoRecordsContent>
 
-            </UiTable>
+            </UiCardList>
         </section>
 
 </ChildContent></AccountShell>
+}
+
+@if (_filtersOpen)
+{
+    <UiModal Title="فیلترها" Class="activity-filter-modal" OnClose="CloseFilters">
+        <div class="activity-filter-body">
+            <UiSelect T="string" Label="نقش" Value="@_draftRole" ValueChanged="value => _draftRole = value ?? string.Empty" ShowPlaceholder="false">
+                <option value="">همه نقش‌ها</option>
+                @foreach (var role in BuiltinRoles.Roles) { <option value="@role">@role.GetRoleName()</option> }
+                <option value="none">بدون نقش</option>
+            </UiSelect>
+            <UiSelect T="string" Label="دسترسی مستقیم" Value="@_draftClaims" ValueChanged="value => _draftClaims = value ?? string.Empty" ShowPlaceholder="false">
+                <option value="">همه</option><option value="yes">دارای دسترسی</option><option value="no">بدون دسترسی</option>
+            </UiSelect>
+        </div>
+        <footer class="activity-filter-footer">
+            <UiButton Variant="Variant.Outlined" OnClick="ResetDraftFilters">پاک کردن فیلترها</UiButton>
+            <UiButton Variant="Variant.Filled" OnClick="ApplyFilters">اعمال فیلترها</UiButton>
+        </footer>
+    </UiModal>
 }

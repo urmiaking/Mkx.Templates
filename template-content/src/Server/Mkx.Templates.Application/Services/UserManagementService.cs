@@ -29,12 +29,33 @@ public class UserManagementService(
         return Task.FromResult(true);
     }
 
-    public async Task<PagedList<UserDto>> GetUsersAsync(RequestFilter filter, CancellationToken cancellationToken = default)
+    public async Task<PagedList<UserDto>> GetUsersAsync(RequestFilter filter, CancellationToken cancellationToken = default, UserBrowse? browse = null)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try { return await GetUsersCoreAsync(filter, cancellationToken, browse); }
+        catch (Microsoft.Data.SqlClient.SqlException ex) when (cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException("The user list read was cancelled.", ex, cancellationToken);
+        }
+    }
+
+    private async Task<PagedList<UserDto>> GetUsersCoreAsync(RequestFilter filter, CancellationToken cancellationToken, UserBrowse? browse)
     {
         filter = filter.Normalize();
         var query = userManager.Users.AsNoTracking();
         if (filter.Search is { } search)
             query = query.Where(u => u.Name.Contains(search) || (u.UserName != null && u.UserName.Contains(search)) || (u.Email != null && u.Email.Contains(search)) || (u.PhoneNumber != null && u.PhoneNumber.Contains(search)));
+        if (browse?.Role is { Length: > 0 } role)
+        {
+            if (role == "none") query = query.Where(u => !u.UserRoles!.Any());
+            else
+            {
+                var normalizedRole = roleManager.NormalizeKey(role.Trim());
+                query = query.Where(u => u.UserRoles!.Any(ur => ur.Role.NormalizedName == normalizedRole));
+            }
+        }
+        if (browse?.HasDirectClaims is { } hasClaims)
+            query = query.Where(u => u.Claims!.Any() == hasClaims);
         var total = await query.CountAsync(cancellationToken);
         var users = await query.OrderBy(u => u.UserName).ThenBy(u => u.Id).Skip(filter.Skip!.Value).Take(filter.Take!.Value)
             .Include(u => u.UserRoles!)

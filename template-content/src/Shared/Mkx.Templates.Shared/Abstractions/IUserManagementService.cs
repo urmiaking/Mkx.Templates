@@ -7,7 +7,7 @@ namespace Mkx.Templates.Shared.Abstractions;
 
 public interface IUserManagementService
 {
-    Task<PagedList<UserDto>> GetUsersAsync(RequestFilter filter, CancellationToken cancellationToken = default);
+    Task<PagedList<UserDto>> GetUsersAsync(RequestFilter filter, CancellationToken cancellationToken = default, UserBrowse? browse = null);
     Task<UserDto?> GetUserByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<bool> CreateUserAsync(CreateUserDto dto, CancellationToken cancellationToken = default);
     Task<bool> UpdateUserAsync(UpdateUserDto dto, CancellationToken cancellationToken = default);

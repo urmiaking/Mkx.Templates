@@ -26,9 +26,9 @@ public class UserManagementClientService(HttpClient client, JsonSerializerOption
         return result;
     }
 
-    public async Task<PagedList<UserDto>> GetUsersAsync(RequestFilter filter, CancellationToken cancellationToken = default)
+    public async Task<PagedList<UserDto>> GetUsersAsync(RequestFilter filter, CancellationToken cancellationToken = default, UserBrowse? browse = null)
     {
-        using var response = await client.GetAsync(ApiUrls.UserManagement.GetUsers(filter), cancellationToken);
+        using var response = await client.GetAsync(ApiUrls.UserManagement.GetUsers(filter, browse), cancellationToken);
 
         if (!response.IsSuccessStatusCode)
             throw await HttpRequestFailedException.GetExceptionAsync(response, cancellationToken);

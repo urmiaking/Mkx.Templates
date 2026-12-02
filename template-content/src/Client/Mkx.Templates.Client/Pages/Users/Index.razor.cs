@@ -9,10 +9,44 @@ namespace Mkx.Templates.Client.Pages.Users;
 
 public partial class Index
 {
-    private UiTable<UserDto>? _table;
+    private UiCardList<UserDto>? _table;
     private bool _loadFailed;
     private string _searchQuery = string.Empty;
     private bool _isDisabled;
+    private string _role = "", _claims = "", _draftRole = "", _draftClaims = "";
+    private bool _filtersOpen;
+    private int ActiveFilterCount => (_role.Length > 0 ? 1 : 0) + (_claims.Length > 0 ? 1 : 0);
+    private bool HasFilters => ActiveFilterCount > 0 || !string.IsNullOrWhiteSpace(_searchQuery);
+
+    private UserBrowse Browse => new(_role.Length == 0 ? null : _role,
+        _claims == "yes" ? true : _claims == "no" ? false : null);
+
+    private async Task RoleChanged(string value) { _role = value ?? ""; await LoadUsersAsync(); }
+    private async Task ClaimsChanged(string value) { _claims = value ?? ""; await LoadUsersAsync(); }
+
+    private void OpenFilters()
+    {
+        _draftRole = _role;
+        _draftClaims = _claims;
+        _filtersOpen = true;
+    }
+    private void CloseFilters() => _filtersOpen = false;
+    private void ResetDraftFilters() { _draftRole = ""; _draftClaims = ""; }
+    private async Task ApplyFilters()
+    {
+        _filtersOpen = false;
+        if (_role == _draftRole && _claims == _draftClaims) return;
+        _role = _draftRole;
+        _claims = _draftClaims;
+        await LoadUsersAsync();
+    }
+    private async Task ResetFilters()
+    {
+        _searchQuery = "";
+        _role = "";
+        _claims = "";
+        await LoadUsersAsync();
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -21,18 +55,26 @@ public partial class Index
         _loadFailed = !enabled.Succeeded;
         _isDisabled = enabled.Succeeded && !enabled.Value;
     }
-    private async Task<TableData<UserDto>> LoadPageAsync(TableState state, CancellationToken token)
+    private async Task<CardListBatch<UserDto>> LoadPageAsync(CardListRequest request, CancellationToken token)
     {
-        var result = await TryRequestAsync<IUserManagementService, PagedList<UserDto>>((service, _) => service.GetUsersAsync(new RequestFilter(state.Page * state.PageSize, state.PageSize, _searchQuery), token));
-        _loadFailed = !result.Succeeded;
-        return new() { Items = result.Value?.Data ?? [], TotalItems = result.Value?.Total ?? 0 };
+        var filter = new RequestFilter(request.Skip, request.Take, _searchQuery);
+        var browse = Browse;
+        var result = await TryRequestAsync<IUserManagementService, PagedList<UserDto>?>(async (service, ct) =>
+        {
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, token);
+            try { return await service.GetUsersAsync(filter, linked.Token, browse); }
+            catch (OperationCanceledException) when (linked.IsCancellationRequested) { return null; }
+        }, createScope: true);
+        token.ThrowIfCancellationRequested();
+        return new(result.Value?.Data ?? [], result.Value?.Total ?? 0,
+            result.Succeeded ? null : LastRequestError ?? "دریافت اطلاعات انجام نشد.");
     }
     private async Task SearchChanged(string value)
     {
         _searchQuery = value;
-        if (_table is not null) { _table.NavigateTo(0); await _table.ReloadServerData(); }
+        if (_table is not null) { await _table.ReloadAsync(); }
     }
-    private Task LoadUsersAsync() => _table?.ReloadServerData() ?? Task.CompletedTask;
+    private Task LoadUsersAsync() => _table?.ReloadAsync() ?? Task.CompletedTask;
 
     private async Task OpenAddUserDialog()
     {
