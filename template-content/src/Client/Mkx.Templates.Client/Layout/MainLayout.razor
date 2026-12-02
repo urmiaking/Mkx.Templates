@@ -17,7 +17,7 @@
         </AuthorizeView>
 @*#endif*@
 
-        <div class="workspace-menu-scroll" @onclick="CloseMenu"><WorkspaceNavigation /></div>
+        <div class="workspace-menu-scroll" @onclick="CloseMenu"><WorkspaceNavigation SettingsActive="@ClientRoutes.Settings.Contains(Navigation.ToBaseRelativePath(Navigation.Uri))" /></div>
         <NavigationAppearance />
         <div class="workspace-sidebar-bottom"><WorkspaceIdentity ShowDetails="true" /></div>
         <AuthorizeView><div class="workspace-sidebar-signout"><LogoutControl /></div></AuthorizeView>
@@ -48,9 +48,9 @@
         }
 @*#endif*@
 
-        <AuthorizeView Policy="@AppPolicies.Users.View"><NavLink href="@ClientRoutes.Users.Index"><UiIcon Icon="users" /><span>کاربران</span></NavLink></AuthorizeView>
+        <AuthorizeView><a href="@ClientRoutes.Settings.Index" class="@(ClientRoutes.Settings.Contains(Navigation.ToBaseRelativePath(Navigation.Uri)) ? "active" : null)"><UiIcon Icon="settings" /><span>تنظیمات</span></a></AuthorizeView>
         <AuthorizeView>
-            <Authorized><NavLink href="@ClientRoutes.UserAccounts.Index" Match="NavLinkMatch.All"><UiIcon Icon="settings" /><span>حساب من</span></NavLink></Authorized>
+            <Authorized><NavLink href="@ClientRoutes.UserAccounts.Index" Match="NavLinkMatch.All"><UiIcon Icon="user" /><span>حساب من</span></NavLink></Authorized>
             <NotAuthorized><a href="@ClientRoutes.Accounts.Login"><UiIcon Icon="log-in" /><span>ورود</span></a></NotAuthorized>
         </AuthorizeView>
     </nav>

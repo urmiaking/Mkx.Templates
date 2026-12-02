@@ -23,6 +23,9 @@ public static class ApiRoutes
     {
         public const string Base = "/api/audit-trail";
         public const string Get = "{id:guid}";
+        public const string Window = "window";
+        public const string Live = Base + "/live";
+        public const string AuditChanged = "AuditChanged";
     }
 
     public class Accounts

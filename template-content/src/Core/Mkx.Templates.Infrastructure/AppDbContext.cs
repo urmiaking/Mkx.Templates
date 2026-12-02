@@ -25,8 +25,11 @@ public class AppDbContext : AppDbContextBase<AppUser, AppRole, Guid, AppUserClai
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         base.OnConfiguring(optionsBuilder);
+        var notifier = serviceProvider.GetService<IAuditChangeNotifier>();
+        var auditCommit = notifier is null ? null : new AuditCommitInterceptor(notifier);
         optionsBuilder.AddInterceptors(new AuditTrailInterceptor(serviceProvider.GetService<IHttpContextAccessor>(),
-            serviceProvider.GetService<IOptions<AuditTrailOptions>>()?.Value ?? new AuditTrailOptions()));
+            serviceProvider.GetService<IOptions<AuditTrailOptions>>()?.Value ?? new AuditTrailOptions(), auditCommit));
+        if (auditCommit is not null) optionsBuilder.AddInterceptors(auditCommit);
     }
 
     protected override void OnModelCreating(ModelBuilder builder)

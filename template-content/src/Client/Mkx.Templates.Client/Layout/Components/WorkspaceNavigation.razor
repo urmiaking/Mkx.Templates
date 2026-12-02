@@ -7,18 +7,9 @@
     </AuthorizeView>
 @*#endif*@
 
-    <AuthorizeView Policy="@AppPolicies.AuditTrail.View">
-        <NavLink href="@ClientRoutes.AuditTrail.Index"><UiIcon Icon="history" /><span>تاریخچه تغییرات</span></NavLink>
-    </AuthorizeView>
-    <AuthorizeView Roles="@BuiltinRoles.Administrators">
-        <NavLink href="@ClientRoutes.Logs.Index"><UiIcon Icon="activity" /><span>لاگ‌های سامانه</span></NavLink>
-    </AuthorizeView>
-    <AuthorizeView Policy="@AppPolicies.Users.View">
-        <NavLink href="@ClientRoutes.Users.Index" Match="NavLinkMatch.All"><UiIcon Icon="users" /><span>کاربران</span></NavLink>
-        <NavLink href="@ClientRoutes.Users.RoleClaims"><UiIcon Icon="key" /><span>نقش‌ها و دسترسی‌ها</span></NavLink>
-    </AuthorizeView>
     <AuthorizeView>
         <Authorized>
+            <a href="@ClientRoutes.Settings.Index" class="@(SettingsActive ? "active" : null)" aria-current="@(SettingsActive ? "true" : null)"><UiIcon Icon="settings" /><span>تنظیمات</span></a>
             <NavLink href="@ClientRoutes.UserAccounts.Index" Match="NavLinkMatch.All"><UiIcon Icon="user" /><span>حساب کاربری</span></NavLink>
             <NavLink href="@ClientRoutes.UserAccounts.TwoFactorAuthentication"><UiIcon Icon="security" /><span>امنیت حساب</span></NavLink>
         </Authorized>
@@ -27,3 +18,5 @@
         </NotAuthorized>
     </AuthorizeView>
 </nav>
+
+@code { [Parameter] public bool SettingsActive { get; set; } }

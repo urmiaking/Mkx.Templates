@@ -20,14 +20,14 @@
     animation-name: notification-enter;
 }
 .audit-drawer ::deep .audit-detail-drawer .ui-modal-header,
-.audit-drawer ::deep .audit-detail-footer { flex: none; }
+.audit-drawer ::deep .log-detail-footer { flex: none; }
 .audit-drawer ::deep .audit-detail-body {
     flex: 1;
     min-height: 0;
     overflow: auto;
     overscroll-behavior: contain;
 }
-.audit-drawer ::deep .audit-detail-footer {
+.audit-drawer ::deep .log-detail-footer {
     padding-bottom: max(12px, env(safe-area-inset-bottom));
 }
 @media (prefers-reduced-motion: reduce) {

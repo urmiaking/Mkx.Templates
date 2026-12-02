@@ -13,17 +13,20 @@ using Mkx.Templates.Sdk.Server.Shared.Extensions;
 namespace Mkx.Templates.Infrastructure.Auditing;
 
 /// <summary>One instance per context. Audit rows participate in the same SaveChanges transaction.</summary>
-internal sealed class AuditTrailInterceptor(IHttpContextAccessor? accessor, AuditTrailOptions options) : SaveChangesInterceptor
+internal sealed class AuditTrailInterceptor(IHttpContextAccessor? accessor, AuditTrailOptions options, AuditCommitInterceptor? commit) : SaveChangesInterceptor
 {
     private readonly List<AuditLog> pending = [];
+    private bool stagedEvents;
 
     private void Prepare(DbContext? context)
     {
         if (context is null) return;
         Clear(context);
         context.ChangeTracker.DetectChanges();
-        if (context.ChangeTracker.Entries<AuditLog>().Any(x => x.State is EntityState.Modified or EntityState.Deleted))
+        var auditEntries = context.ChangeTracker.Entries<AuditLog>().ToArray();
+        if (auditEntries.Any(x => x.State is EntityState.Modified or EntityState.Deleted))
             throw new InvalidOperationException("Audit logs are append-only.");
+        stagedEvents = auditEntries.Any(x => x.State == EntityState.Added);
         if (!options.Enabled) return;
         var entries = context.ChangeTracker.Entries().Where(x => x.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToArray();
         foreach (var entry in entries)
@@ -94,6 +97,7 @@ internal sealed class AuditTrailInterceptor(IHttpContextAccessor? accessor, Audi
         if (context is not null)
             foreach (var row in pending) context.Entry(row).State = EntityState.Detached;
         pending.Clear();
+        stagedEvents = false;
     }
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
@@ -109,7 +113,9 @@ internal sealed class AuditTrailInterceptor(IHttpContextAccessor? accessor, Audi
     public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
     {
         var auditCount = pending.Count;
+        var hasEvents = stagedEvents || auditCount > 0;
         Clear(eventData.Context);
+        if (hasEvents && result > 0 && eventData.Context is { } context) commit?.AuditSaved(context);
         return result - auditCount;
     }
     public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)

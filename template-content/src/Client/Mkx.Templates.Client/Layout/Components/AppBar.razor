@@ -28,6 +28,7 @@
                 </a>
             </AuthorizeView>
 @*#endif*@
+            <AuthorizeView><SettingsSheet /></AuthorizeView>
             <button type="button" @ref="_themeButton" class="workspace-icon-button"
                     aria-label="@(Theme.IsDarkMode ? "فعال‌سازی حالت روشن" : "فعال‌سازی حالت تاریک")"
                     aria-pressed="@Theme.IsDarkMode.ToString().ToLowerInvariant()" disabled="@_themeChanging" @onclick="ToggleThemeAsync">

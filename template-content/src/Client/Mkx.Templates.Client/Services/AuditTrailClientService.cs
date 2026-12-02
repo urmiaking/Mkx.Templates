@@ -16,6 +16,9 @@ public sealed class AuditTrailClientService(HttpClient client, JsonSerializerOpt
     public Task<PagedList<AuditSummary>> GetAllAsync(AuditFilter filter, CancellationToken cancellationToken = default)
         => ReadAsync<PagedList<AuditSummary>>(ApiUrls.AuditTrail.List(filter), cancellationToken);
 
+    public Task<AuditWindow> GetWindowAsync(AuditFilter filter, CancellationToken cancellationToken = default)
+        => ReadAsync<AuditWindow>(ApiUrls.AuditTrail.Window(filter), cancellationToken);
+
     public Task<AuditDetail> GetAsync(Guid id, CancellationToken cancellationToken = default)
         => ReadAsync<AuditDetail>(ApiUrls.AuditTrail.Get(id), cancellationToken);
 

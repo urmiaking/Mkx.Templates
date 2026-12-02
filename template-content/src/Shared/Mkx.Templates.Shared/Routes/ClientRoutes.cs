@@ -40,6 +40,21 @@ public static class ClientRoutes
         public const string AccountsList = $"{UserAccountsPrefix}/list";
     }
 
+    public static class Settings
+    {
+        public const string Index = "/settings";
+
+        public static bool Contains(string path)
+        {
+            path = path.Split('?', '#')[0].Trim('/');
+            return path.Equals(Index.Trim('/'), StringComparison.OrdinalIgnoreCase)
+                || path.Equals(Logs.Index.Trim('/') , StringComparison.OrdinalIgnoreCase)
+                || path.Equals(AuditTrail.Index.Trim('/') , StringComparison.OrdinalIgnoreCase)
+                || path.Equals(Users.Index.Trim('/'), StringComparison.OrdinalIgnoreCase)
+                || path.Equals(Users.RoleClaims.Trim('/'), StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
     public static class Logs
     {
         public const string Index = "/logs";

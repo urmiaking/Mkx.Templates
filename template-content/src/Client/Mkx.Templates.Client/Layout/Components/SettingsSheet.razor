@@ -1,0 +1,74 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+@inject ILogger<SettingsSheet> Logger
+
+<button type="button" class="workspace-icon-button settings-mobile-trigger" aria-label="تنظیمات"
+        title="تنظیمات" aria-haspopup="dialog" aria-controls="mkx-settings-sheet" @onclick="OpenAsync">
+    <UiIcon Icon="settings" />
+</button>
+<dialog id="mkx-settings-sheet" @ref="_dialog" class="settings-sheet" dir="rtl" aria-labelledby="mkx-settings-title">
+    <div class="settings-sheet-handle" aria-hidden="true"></div>
+    <header class="settings-sheet-header">
+        <span class="settings-sheet-symbol"><UiIcon Icon="settings" /></span>
+        <h2 id="mkx-settings-title">تنظیمات</h2>
+        <button type="button" class="workspace-icon-button" data-settings-close aria-label="بستن تنظیمات" autofocus><UiIcon Icon="close" /></button>
+    </header>
+    <div class="settings-sheet-scroll"><SettingsNavMenu /></div>
+</dialog>
+
+@code {
+    private ElementReference _dialog;
+    private IJSObjectReference? _module, _binding;
+    private bool _disposed;
+
+    protected override void OnInitialized() => Navigation.LocationChanged += LocationChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/settings-sheet.js");
+            _binding = await _module.InvokeAsync<IJSObjectReference>("bind", _dialog);
+        }
+        catch (JSException ex)
+        {
+            Logger.LogWarning(ex, "Settings sheet unavailable; using the settings directory.");
+        }
+    }
+
+    private async Task OpenAsync()
+    {
+        try
+        {
+            if (_binding is not null && await _binding.InvokeAsync<bool>("open")) return;
+        }
+        catch (JSException ex) { Logger.LogWarning(ex, "Unable to open settings sheet."); }
+        Navigation.NavigateTo(ClientRoutes.Settings.Index);
+    }
+
+    private void LocationChanged(object? sender, LocationChangedEventArgs args) => _ = InvokeAsync(CloseAsync);
+    private async Task CloseAsync()
+    {
+        if (_disposed || _binding is null) return;
+        try { await _binding.InvokeVoidAsync("close"); }
+        catch (JSException ex) { Logger.LogDebug(ex, "Unable to close settings sheet."); }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        Navigation.LocationChanged -= LocationChanged;
+        try
+        {
+            if (_binding is not null)
+            {
+                await _binding.InvokeVoidAsync("dispose");
+                await _binding.DisposeAsync();
+            }
+            if (_module is not null) await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+    }
+}

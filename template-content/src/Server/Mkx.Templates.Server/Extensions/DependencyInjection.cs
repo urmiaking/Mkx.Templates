@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Mkx.Templates.Application.Abstractions;
 using Mkx.Templates.Application.Services;
+using Mkx.Templates.Infrastructure.Auditing;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -137,6 +138,9 @@ public static class DependencyInjection
         {
             services.AddSingleton<SystemLogFeed>();
             services.AddHostedService(services => services.GetRequiredService<SystemLogFeed>());
+            services.AddSingleton<AuditTrailFeed>();
+            services.AddSingleton<IAuditChangeNotifier>(services => services.GetRequiredService<AuditTrailFeed>());
+            services.AddHostedService(services => services.GetRequiredService<AuditTrailFeed>());
             services.AddSignalR(options =>
             {
                 options.EnableDetailedErrors = false;

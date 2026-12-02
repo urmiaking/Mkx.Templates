@@ -74,6 +74,7 @@ public static class WebHostingExtensions
 
             app.MapControllers();
             app.MapHub<SystemLogHub>(ApiRoutes.Logs.Live, options => options.CloseOnAuthenticationExpiration = true);
+            app.MapHub<AuditTrailHub>(ApiRoutes.AuditTrail.Live, options => options.CloseOnAuthenticationExpiration = true);
             app.MapRazorComponents<App>()
                 .AddInteractiveServerRenderMode()
                 .AddInteractiveWebAssemblyRenderMode()

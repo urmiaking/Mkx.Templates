@@ -26,8 +26,16 @@ public static class ApiUrls
 
     public static class AuditTrail
     {
-        public static string List(Mkx.Templates.Shared.DTOs.Auditing.AuditFilter filter) => ApiRoutes.AuditTrail.Base.AppendQueryString(new { filter.Skip, filter.Take, filter.Search, filter.Action, FromUtc = filter.FromUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture), ToUtc = filter.ToUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture) });
+        public static string List(DTOs.Auditing.AuditFilter filter) => WithFilter(ApiRoutes.AuditTrail.Base, filter);
+        public static string Window(DTOs.Auditing.AuditFilter filter) => WithFilter(BuildUrl(ApiRoutes.AuditTrail.Base, ApiRoutes.AuditTrail.Window), filter);
         public static string Get(Guid id) => BuildUrl(ApiRoutes.AuditTrail.Base, id.ToString());
+
+        private static string WithFilter(string url, DTOs.Auditing.AuditFilter filter) => url.AppendQueryString(new
+        {
+            filter.Skip, filter.Take, filter.Search, filter.Action,
+            FromUtc = filter.FromUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+            ToUtc = filter.ToUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
+        });
     }
 
     public static class Accounts

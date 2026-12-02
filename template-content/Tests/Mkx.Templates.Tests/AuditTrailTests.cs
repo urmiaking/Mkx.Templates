@@ -61,6 +61,19 @@ public sealed class AuditTrailTests
         using var response = await allowed.GetAsync(url, Token);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(response.Headers.CacheControl?.NoStore);
+        var windowUrl = ApiUrls.AuditTrail.Window(new());
+        using var forbiddenWindow = await denied.GetAsync(windowUrl, Token);
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenWindow.StatusCode);
+        using var window = await allowed.GetAsync(windowUrl, Token);
+        Assert.Equal(HttpStatusCode.OK, window.StatusCode);
+        Assert.True(window.Headers.CacheControl?.NoStore);
+        var hubUrl = ApiRoutes.AuditTrail.Live + "/negotiate?negotiateVersion=1";
+        using var anonymousHub = await anonymous.PostAsync(hubUrl, null, Token);
+        using var forbiddenHub = await denied.PostAsync(hubUrl, null, Token);
+        using var authorizedHub = await allowed.PostAsync(hubUrl, null, Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymousHub.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenHub.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, authorizedHub.StatusCode);
         using var missing = await allowed.GetAsync(ApiUrls.AuditTrail.Get(Guid.NewGuid()), Token);
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
     }
@@ -99,7 +112,8 @@ public sealed class AuditTrailTests
     [Fact]
     public async Task AuditRowsAndExplicitEventsRollBackWithBusinessTransaction()
     {
-        using var host = new TestHost();
+        var notifier = new RecordingNotifier();
+        using var host = new TestHost(notifier);
         using var scope = host.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var writer = scope.ServiceProvider.GetRequiredService<AuditEventWriter>();
@@ -110,11 +124,58 @@ public sealed class AuditTrailTests
             writer.Stage("Workflow", "1", "Approved", new AuditChange("Status", "Pending", "Approved"));
             await db.SaveChangesAsync(Token);
             Assert.Equal(2, await db.AuditLogs.CountAsync(Token));
+            Assert.Equal(0, notifier.Notifications);
             await transaction.RollbackAsync(Token);
         }
         db.ChangeTracker.Clear();
         Assert.Empty(await db.AuditLogs.ToListAsync(Token));
         Assert.False(await db.Users.AnyAsync(x => x.Id == user.Id, Token));
+        Assert.Equal(0, notifier.Notifications);
+
+        await using (var transaction = await db.Database.BeginTransactionAsync(Token))
+        {
+            writer.Stage("Workflow", "2", "Approved");
+            await db.SaveChangesAsync(Token);
+            writer.Stage("Workflow", "3", "Escalated");
+            await db.SaveChangesAsync(Token);
+            Assert.Equal(0, notifier.Notifications);
+            await transaction.CommitAsync(Token);
+        }
+        Assert.Equal(1, notifier.Notifications);
+
+        writer.Stage("Workflow", "4", "Approved");
+        await db.SaveChangesAsync(Token);
+        Assert.Equal(2, notifier.Notifications);
+    }
+
+    [Fact]
+    public async Task VirtualWindowUsesActionFilterAndKeepsOverviewScopedToSearchAndDate()
+    {
+        using var host = new TestHost();
+        using var client = host.Client(AppPolicies.AuditTrail.View);
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var now = DateTime.UtcNow;
+        db.AuditLogs.AddRange(
+            new AuditLog { EntityName = "Matching workflow", Action = "Create", OccurredUtc = now.AddMinutes(-3) },
+            new AuditLog { EntityName = "Matching workflow", Action = "Approved", OccurredUtc = now.AddMinutes(-2) },
+            new AuditLog { EntityName = "Matching workflow", Action = "Escalated", OccurredUtc = now.AddMinutes(-1) },
+            new AuditLog { EntityName = "Matching workflow", Action = "Delete", OccurredUtc = now.AddDays(-2) },
+            new AuditLog { EntityName = "Other record", Action = "Update", OccurredUtc = now });
+        await db.SaveChangesAsync(Token);
+
+        var result = (await client.GetFromJsonAsync<AuditWindow>(ApiUrls.AuditTrail.Window(
+            new(Skip: 1, Take: 1, Search: "workflow", Action: "Event", FromUtc: now.AddDays(-1))), Token))!;
+        Assert.Equal("Approved", Assert.Single(result.Entries).Action);
+        Assert.Equal(2, result.Actions.Count);
+        Assert.Contains(new AuditActionCount("Event", 2), result.Actions);
+        Assert.Contains(new AuditActionCount("Create", 1), result.Actions);
+    }
+
+    private sealed class RecordingNotifier : IAuditChangeNotifier
+    {
+        public int Notifications { get; private set; }
+        public void NotifyCommitted() => Notifications++;
     }
 
 #if (IncludeSample)

@@ -1,3 +1,4 @@
+@layout SettingsLayout
 @attribute [Route(ClientRoutes.Logs.Index)]
 @attribute [Authorize(Roles = BuiltinRoles.Administrators)]
 @inherits AppComponentBase
@@ -13,31 +14,7 @@
     {
         @if (_levels is not null || !_listError)
         {
-            <section class="log-overview" aria-label="توزیع سطح رویدادها">
-                <div class="log-overview-title">
-                    <div><UiIcon Icon="chart-bar" /><h2>توزیع رویدادها</h2></div>
-                    <span>@PeriodLabel</span>
-                </div>
-                <div class="log-levels" role="group" aria-label="فیلتر سطح رویداد">
-                    @foreach (var level in Levels)
-                    {
-                        @if (_levels is null)
-                        {
-                            <div class="log-level log-level-skeleton" aria-hidden="true"><span></span><span></span></div>
-                        }
-                        else
-                        {
-                            var count = CountFor(_levels, level.Key);
-                            <button type="button" class="log-level @level.Tone" aria-pressed="@(_level == level.Key ? "true" : "false")"
-                                    @key="level.Key" @onclick="() => LevelChanged(level.Key)">
-                                <span class="log-level-label"><span class="log-dot" aria-hidden="true"></span>@level.Label</span>
-                                <strong>@count.ToString("N0")</strong>
-                                <span class="log-level-track" aria-hidden="true"><span style="@($"width:{Share(count)}%")"></span></span>
-                            </button>
-                        }
-                    }
-                </div>
-            </section>
+            <ActivityOverview Title="توزیع رویدادها" FilterLabel="فیلتر سطح رویداد" PeriodLabel="@PeriodLabel" Options="OverviewOptions" Counts="OverviewCounts" Total="@CountFor(_levels ?? [], null)" Selected="@_level" SelectedChanged="LevelChanged" />
         }
 
         <section class="log-list" aria-label="فهرست رویدادها">
@@ -45,26 +22,31 @@
                 <h2>فهرست رویدادها</h2>
                 <div class="log-list-status">
                     <span><UiIcon Icon="clock" /> زمان سرور</span>
-                    <span class="log-live @(_liveConnected ? "is-live" : null)" role="status"><span class="log-dot" aria-hidden="true"></span>@LiveLabel</span>
+                    <LiveUpdateIndicator HubPath="@ApiRoutes.Logs.Live" ChangeMessage="@ApiRoutes.Logs.LogsChanged" OnChange="RetryLoadingAsync" IsLoading="@(() => _activeListLoads != 0)" RefreshEnabled="@(!_listError)" />
                 </div>
             </div>
-            <div class="log-filters">
+            <div class="log-sticky-toolbar"><div class="log-filters">
                 <UiTextField Label="جست‌وجو" Placeholder="پیام، منبع، متن خطا یا شناسه" MaxLength="200"
                              Value="@_search" ValueChanged="SearchChanged" DebounceInterval="350" />
-                <UiSelect T="int" Label="بازهٔ زمانی" Value="@_hours" ValueChanged="PeriodChanged" ShowPlaceholder="false">
+                <div class="log-desktop-period"><UiSelect T="int" Label="بازهٔ زمانی" Value="@_hours" ValueChanged="PeriodChanged" ShowPlaceholder="false">
                     <option value="1">۱ ساعت اخیر</option>
                     <option value="24">۲۴ ساعت اخیر</option>
                     <option value="168">۷ روز اخیر</option>
                     <option value="720">۳۰ روز اخیر</option>
                     <option value="0">همهٔ زمان‌ها</option>
-                </UiSelect>
+                </UiSelect></div>
                 @if (HasFilters)
                 {
-                    <UiButton StartIcon="close" OnClick="ResetFilters">پاک کردن فیلترها</UiButton>
+                    <UiButton Class="log-desktop-reset" StartIcon="close" OnClick="ResetFilters">پاک کردن فیلترها</UiButton>
                 }
-            </div>
-            <div class="log-columns" aria-hidden="true"><span>سطح</span><span>پیام و منبع</span><span>زمان ثبت</span><span>جزئیات</span></div>
-            <div @key="_filterRevision" class="log-scroll @(_filterRevision > 0 ? "log-filtered" : null)" tabindex="0"
+
+            <button type="button" class="ui-button ui-button-outlined ui-color-primary log-mobile-filter" @onclick="OpenFilters" aria-label="@($"فیلترها، {ActiveFilterCount} فیلتر فعال")" aria-haspopup="dialog">
+                <UiIcon Icon="filter" />
+                @if (ActiveFilterCount > 0) { <span class="log-filter-count">@ActiveFilterCount</span> }
+            </button>
+</div>
+            <div class="log-columns" aria-hidden="true"><span>سطح</span><span>پیام و منبع</span><span>زمان ثبت</span><span>جزئیات</span></div></div>
+        <div @key="_filterRevision" class="log-scroll @(_filterRevision > 0 ? "log-filtered" : null)"
                  role="region" aria-label="رویدادهای ثبت‌شده" aria-busy="@(!_listLoaded ? "true" : "false")">
                 @if (!_listLoaded)
                 {
@@ -78,7 +60,7 @@
                 <Virtualize TItem="SystemLogSummary" @ref="_virtualList" ItemsProvider="LoadAsync"
                             ItemSize="88" OverscanCount="4" ItemComparer="EqualityComparer<SystemLogSummary>.Default">
                     <ItemContent Context="entry">
-                        <article @key="entry.Id" class="log-row">
+                        <article @key="entry.Id" class="log-row log-row-interactive" @onclick="() => OpenAsync(entry)">
                             <span class="log-badge @LevelTone(entry.Level)"><span class="log-dot" aria-hidden="true"></span>@LevelLabel(entry.Level)</span>
                             <div class="log-event-cell">
                                 <bdi class="log-message">@(string.IsNullOrWhiteSpace(entry.Message) ? "بدون پیام" : entry.Message)</bdi>
@@ -88,8 +70,8 @@
                                 }
                             </div>
                             <time class="log-date" datetime="@MachineDate(entry.Timestamp)"><bdi>@FormatDate(entry.Timestamp)</bdi></time>
-                            <UiButton Class="log-detail-action" Variant="Variant.Outlined" EndIcon="next" OnClick="() => OpenAsync(entry)"
-                                      aria-label="@($"جزئیات رویداد {entry.Id}")" aria-haspopup="dialog">جزئیات</UiButton>
+                            <div class="log-action-cell" @onclick:stopPropagation="true"><UiButton Class="log-detail-action" Variant="Variant.Outlined" EndIcon="next" OnClick="() => OpenAsync(entry)"
+                                      aria-label="@($"جزئیات رویداد {entry.Id}")" aria-haspopup="dialog">جزئیات</UiButton></div>
                         </article>
                     </ItemContent>
                     <Placeholder Context="_">
@@ -130,6 +112,31 @@
         </div>
     }
 </AccountShell>
+
+@if (_filtersOpen)
+{
+    <UiModal Title="فیلترها" Class="activity-filter-modal" OnClose="CloseFilters">
+        <div class="activity-filter-body">
+            <UiSelect T="string" Label="سطح رویداد" Value="@_draftLevel" ValueChanged="value => _draftLevel = value ?? string.Empty" ShowPlaceholder="false">
+                @foreach (var option in Levels)
+                {
+                    <option value="@option.Key">@option.Label</option>
+                }
+            </UiSelect>
+<UiSelect T="int" Label="بازهٔ زمانی" Value="@_draftPeriod" ValueChanged="value => _draftPeriod = value" ShowPlaceholder="false">
+                    <option value="1">۱ ساعت اخیر</option>
+                    <option value="24">۲۴ ساعت اخیر</option>
+                    <option value="168">۷ روز اخیر</option>
+                    <option value="720">۳۰ روز اخیر</option>
+                    <option value="0">همهٔ زمان‌ها</option>
+                </UiSelect>
+        </div>
+        <footer class="activity-filter-footer">
+            <UiButton Variant="Variant.Outlined" OnClick="ResetDraftFilters">پاک کردن فیلترها</UiButton>
+            <UiButton Variant="Variant.Filled" OnClick="ApplyFilters">اعمال فیلترها</UiButton>
+        </footer>
+    </UiModal>
+}
 
 @if (_selected is { } selected)
 {

@@ -1,0 +1,49 @@
+@layout SettingsLayout
+@attribute [Route(ClientRoutes.Settings.Index)]
+@attribute [Authorize]
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+@inject IAuthorizationService Authorization
+@inject ILogger<Index> Logger
+
+<PageTitle>تنظیمات</PageTitle>
+<AccountShell Title="تنظیمات">
+    <section class="ui-panel settings-directory">
+        <div class="settings-directory-desktop">
+            <span class="settings-sheet-symbol"><UiIcon Icon="settings" /></span>
+            <h2>مدیریت تنظیمات و اطلاعات پایه</h2>
+            <p class="ui-color-secondary">بخش موردنظر را از منوی تنظیمات انتخاب کنید.</p>
+        </div>
+        <div class="settings-directory-mobile"><SettingsNavMenu /></div>
+    </section>
+</AccountShell>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthenticationStateTask { get; set; } = default!;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/settings-sheet.js");
+            if (!await module.InvokeAsync<bool>("isDesktop")) return;
+
+            var user = (await AuthenticationStateTask).User;
+            var destinations = await SettingsNavigation.GetVisibleAsync(user, Authorization);
+            var first = destinations.FirstOrDefault();
+            var path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+            if (first is not null &&
+                path.Equals(ClientRoutes.Settings.Index.Trim('/'), StringComparison.OrdinalIgnoreCase) &&
+                await module.InvokeAsync<bool>("isDesktop"))
+            {
+                Navigation.NavigateTo(first.Route, replace: true);
+            }
+        }
+        catch (JSException ex)
+        {
+            // The visible directory/sidebar remains usable if viewport detection is unavailable.
+            Logger.LogWarning(ex, "Unable to resolve the desktop settings entry.");
+        }
+    }
+}

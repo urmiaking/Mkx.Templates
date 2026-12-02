@@ -1,0 +1,43 @@
+@using System.Globalization
+
+<section class="log-overview" aria-label="@Title" aria-busy="@(Counts is null ? "true" : "false")">
+    <header class="log-overview-title">
+        <div><UiIcon Icon="chart-bar" /><h2>@Title</h2></div>
+        <span>@PeriodLabel</span>
+    </header>
+    <div class="log-levels @(Options.Count <= 5 ? "audit-levels" : null)"
+         role="group" aria-label="@FilterLabel">
+        @foreach (var option in Options)
+        {
+            if (Counts is null)
+            {
+                <div class="log-level log-level-skeleton" aria-hidden="true"><span></span><span></span></div>
+            }
+            else
+            {
+                var count = option.Key.Length == 0 ? Total : Counts.GetValueOrDefault(option.Key);
+                <button type="button" class="log-level @option.Tone" @key="option.Key"
+                        aria-pressed="@(Selected == option.Key ? "true" : "false")" @onclick="() => SelectedChanged.InvokeAsync(option.Key)">
+                    <span class="log-level-label"><span class="log-dot" aria-hidden="true"></span>@option.Label</span>
+                    <strong>@count.ToString("N0")</strong>
+                    <span class="log-level-track" aria-hidden="true"><span style="@($"width:{Share(count)}%")"></span></span>
+                </button>
+            }
+        }
+    </div>
+</section>
+
+@code {
+    public sealed record Option(string Key, string Label, string Tone, bool Emphasized = false);
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string FilterLabel { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<Option> Options { get; set; } = [];
+    [Parameter] public string? PeriodLabel { get; set; }
+    [Parameter] public IReadOnlyDictionary<string, int>? Counts { get; set; }
+    [Parameter] public int Total { get; set; }
+    [Parameter] public string? Selected { get; set; }
+    [Parameter] public EventCallback<string> SelectedChanged { get; set; }
+
+    private string Share(int count) => (Total > 0 ? 100d * count / Total : 0d).ToString("0.##", CultureInfo.InvariantCulture);
+}

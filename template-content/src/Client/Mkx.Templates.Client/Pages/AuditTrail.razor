@@ -1,56 +1,129 @@
+@layout SettingsLayout
 @attribute [Route(ClientRoutes.AuditTrail.Index)]
 @attribute [Authorize(Policy = AppPolicies.AuditTrail.View)]
 @inherits AppComponentBase
 @using Mkx.Templates.Shared.DTOs.Auditing
+@using Microsoft.AspNetCore.Components.Web.Virtualization
+@inject IAuditTrailService AuditService
 
 <PageTitle>تاریخچه تغییرات</PageTitle>
+
 <AccountShell Title="تاریخچه تغییرات" Description="تغییرات ثبت‌شده در سامانه و جزئیات هر عملیات را بررسی کنید." Eyebrow="مدیریت سامانه">
-    <ChildContent>
-        <div class="audit-filters">
-            <UiTextField Label="جستجو" Placeholder="نام شخص، نام کاربری یا موجودیت" MaxLength="200" Value="@_search" ValueChanged="SearchChanged" DebounceInterval="350" />
-            <UiSelect T="string" Label="نوع عملیات" Value="@_action" ValueChanged="ActionChanged" ShowPlaceholder="false">
-                    <option value="">همه عملیات</option>
-                    <option value="Create">ایجاد</option>
-                    <option value="Update">ویرایش</option>
-                    <option value="Delete">حذف</option>
-                    <option value="Event">رویداد سفارشی</option>
-                </UiSelect>
-            <UiSelect T="int" Label="بازه زمانی" Value="@_period" ValueChanged="PeriodChanged" ShowPlaceholder="false">
-                    <option value="0">همه زمان‌ها</option>
-                    <option value="1">امروز</option>
-                    <option value="7">۷ روز اخیر</option>
-                    <option value="30">۳۰ روز اخیر</option>
-                    <option value="90">۹۰ روز اخیر</option>
-                </UiSelect>
-            <UiButton StartIcon="filter" OnClick="ResetAsync" Disabled="@(!HasFilters)">پاک کردن فیلترها</UiButton>
+    @if (_levels is not null || !_listError)
+    {
+        <ActivityOverview Title="توزیع عملیات" FilterLabel="فیلتر نوع عملیات" PeriodLabel="@PeriodLabel" Options="OverviewOptions" Counts="OverviewCounts" Total="@CountFor(_levels ?? [], null)" Selected="@_level" SelectedChanged="LevelChanged" />
+    }
+
+    <section class="log-list" aria-label="فهرست تغییرات">
+        <div class="log-list-heading">
+            <h2>فهرست تغییرات</h2>
+            <div class="log-list-status">
+                <span><UiIcon Icon="clock" /> زمان محلی</span>
+                <LiveUpdateIndicator HubPath="@ApiRoutes.AuditTrail.Live" ChangeMessage="@ApiRoutes.AuditTrail.AuditChanged" OnChange="RetryLoadingAsync" IsLoading="@(() => _activeListLoads != 0)" RefreshEnabled="@(!_listError)" />
+            </div>
         </div>
-        @if (_listError is not null)
-        {
-            <div class="ui-alert ui-alert-error mb-3" role="alert">@_listError <UiButton OnClick="ReloadAsync">تلاش دوباره</UiButton></div>
-        }
-        <UiTable T="AuditSummary" @ref="_table" ServerData="LoadAsync" RowsPerPage="25">
-            <HeaderContent><th>کاربر / منبع</th><th>موجودیت</th><th>عملیات</th><th>زمان عملیات</th><th>تغییرات</th><th>جزئیات</th></HeaderContent>
-            <RowTemplate>
-                <td data-label="کاربر"><span class="audit-actor"><strong>@ActorLabel(context)</strong>@if (HasActorUsername(context)) { <small class="audit-username"><bdi dir="ltr">(@context.ActorName)</bdi></small> }</span><small class="audit-secondary">@SourceLabel(context.Source)</small></td>
-                <td data-label="موجودیت"><strong>@EntityLabel(context.EntityName)</strong></td>
-                <td data-label="عملیات"><span class="audit-operation @ActionClass(context.Action)"><UiIcon Icon="@ActionIcon(context.Action)" />@ActionLabel(context.Action)</span></td>
-                <td data-label="زمان عملیات"><span class="audit-date">@FormatDate(context.OccurredUtc)</span></td>
-                <td data-label="تغییرات">@context.ChangeCount فیلد</td>
-                <td data-label="جزئیات"><UiButton StartIcon="eye" OnClick="@(() => OpenAsync(context))" aria-label="مشاهده جزئیات عملیات">مشاهده</UiButton></td>
-            </RowTemplate>
-            <NoRecordsContent>
-                <div class="audit-empty"><UiIcon Icon="history" /><strong>@(_listError is not null ? "دریافت تاریخچه انجام نشد" : HasFilters ? "نتیجه‌ای برای فیلترها یافت نشد" : "هنوز تغییری ثبت نشده است")</strong>
-                    @if (HasFilters && _listError is null) { <UiButton OnClick="ResetAsync">نمایش همه تغییرات</UiButton> }
+        <div class="log-sticky-toolbar"><div class="log-filters">
+            <UiTextField Label="جست‌وجو" Placeholder="نام شخص، نام کاربری یا موجودیت" MaxLength="200"
+                         Value="@_search" ValueChanged="SearchChanged" DebounceInterval="350" />
+            <div class="log-desktop-period"><UiSelect T="int" Label="بازهٔ زمانی" Value="@_period" ValueChanged="PeriodChanged" ShowPlaceholder="false">
+                <option value="0">همه زمان‌ها</option>
+                <option value="1">امروز</option>
+                <option value="7">۷ روز اخیر</option>
+                <option value="30">۳۰ روز اخیر</option>
+                <option value="90">۹۰ روز اخیر</option>
+            </UiSelect></div>
+            @if (HasFilters)
+            {
+                <UiButton Class="log-desktop-reset" StartIcon="close" OnClick="ResetFilters">پاک کردن فیلترها</UiButton>
+            }
+
+            <button type="button" class="ui-button ui-button-outlined ui-color-primary log-mobile-filter" @onclick="OpenFilters" aria-label="@($"فیلترها، {ActiveFilterCount} فیلتر فعال")" aria-haspopup="dialog">
+                <UiIcon Icon="filter" />
+                @if (ActiveFilterCount > 0) { <span class="log-filter-count">@ActiveFilterCount</span> }
+            </button>
+</div>
+        <div class="log-columns" aria-hidden="true"><span>عملیات</span><span>موجودیت و انجام‌دهنده</span><span>زمان عملیات</span><span>جزئیات</span></div></div>
+        <div @key="_filterRevision" class="log-scroll @(_filterRevision > 0 ? "log-filtered" : null)"
+             role="region" aria-label="رویدادهای ثبت‌شده" aria-busy="@(!_listLoaded ? "true" : "false")">
+            @if (!_listLoaded)
+            {
+                <div class="log-initial-skeleton" role="status" aria-label="در حال دریافت رویدادها">
+                    @for (var index = 0; index < 6; index++)
+                    {
+                        <div class="log-row log-skeleton-row" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+                    }
                 </div>
-            </NoRecordsContent>
-        </UiTable>
-    </ChildContent>
+            }
+            <Virtualize TItem="AuditSummary" @ref="_virtualList" ItemsProvider="LoadAsync"
+                        ItemSize="88" OverscanCount="4" ItemComparer="EqualityComparer<AuditSummary>.Default">
+                <ItemContent Context="entry">
+                    <article @key="entry.Id" class="log-row log-row-interactive" @onclick="() => OpenAsync(entry)">
+                        <span class="log-badge @LevelTone(entry.Action)"><span class="log-dot" aria-hidden="true"></span>@ActionLabel(entry.Action)</span>
+                        <div class="log-event-cell">
+                            <bdi class="log-message">@EntityLabel(entry.EntityName) <small class="audit-row-count">· @entry.ChangeCount فیلد</small></bdi>
+                            <span class="log-source audit-actor">@ActorLabel(entry)@if (HasActorUsername(entry)) { <small class="audit-username"><bdi dir="ltr">(@entry.ActorName)</bdi></small> } <span>· @SourceLabel(entry.Source)</span></span>
+                        </div>
+                        <time class="log-date" datetime="@entry.OccurredUtc.ToString("O")"><bdi>@FormatDate(entry.OccurredUtc)</bdi></time>
+                        <div class="log-action-cell" @onclick:stopPropagation="true"><UiButton Class="log-detail-action" Variant="Variant.Outlined" EndIcon="next" OnClick="() => OpenAsync(entry)" aria-label="جزئیات تغییر" aria-haspopup="dialog">جزئیات</UiButton></div>
+                    </article>
+                </ItemContent>
+                <Placeholder Context="_">
+                    <div class="log-row log-skeleton-row" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+                </Placeholder>
+                <EmptyContent>
+                    @if (_listError)
+                    {
+                        <div class="log-empty" role="alert">
+                            <UiIcon Icon="warning" /><strong>دریافت رویدادها انجام نشد</strong>
+                            <UiButton Variant="Variant.Outlined" OnClick="RetryLoadingAsync">تلاش دوباره</UiButton>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="log-empty">
+                            <UiIcon Icon="list" /><strong>رویدادی در این بازه پیدا نشد</strong>
+                            @if (HasFilters)
+                            {
+                                <UiButton OnClick="ResetFilters">پاک کردن فیلترها</UiButton>
+                            }
+                        </div>
+                    }
+                </EmptyContent>
+            </Virtualize>
+        </div>
+        <div class="log-results">@if (_listLoaded && !_listError) { <span>@_total.ToString("N0") رویداد</span> }</div>
+    </section>
 </AccountShell>
+
+@if (_filtersOpen)
+{
+    <UiModal Title="فیلترها" Class="activity-filter-modal" OnClose="CloseFilters">
+        <div class="activity-filter-body">
+            <UiSelect T="string" Label="نوع عملیات" Value="@_draftLevel" ValueChanged="value => _draftLevel = value ?? string.Empty" ShowPlaceholder="false">
+                @foreach (var option in Levels)
+                {
+                    <option value="@option.Key">@option.Label</option>
+                }
+            </UiSelect>
+<UiSelect T="int" Label="بازهٔ زمانی" Value="@_draftPeriod" ValueChanged="value => _draftPeriod = value" ShowPlaceholder="false">
+                <option value="0">همه زمان‌ها</option>
+                <option value="1">امروز</option>
+                <option value="7">۷ روز اخیر</option>
+                <option value="30">۳۰ روز اخیر</option>
+                <option value="90">۹۰ روز اخیر</option>
+            </UiSelect>
+        </div>
+        <footer class="activity-filter-footer">
+            <UiButton Variant="Variant.Outlined" OnClick="ResetDraftFilters">پاک کردن فیلترها</UiButton>
+            <UiButton Variant="Variant.Filled" OnClick="ApplyFilters">اعمال فیلترها</UiButton>
+        </footer>
+    </UiModal>
+}
 
 @if (_selected is not null)
 {
     <AuditDetailDrawer @key="_selected.Id" OnClose="CloseDetail">
-        <div class="audit-detail-body">
+        <div class="log-detail-body audit-detail-body" aria-busy="@_detailLoading">
             <div class="audit-detail-heading">
                 <span class="audit-operation @ActionClass(_selected.Action)"><UiIcon Icon="@ActionIcon(_selected.Action)" />@ActionLabel(_selected.Action)</span>
                 <strong>@EntityLabel(_selected.EntityName)</strong><span class="audit-secondary">@FormatDate(_selected.OccurredUtc)</span>
@@ -90,6 +163,6 @@
                 }
             }
         </div>
-        <footer class="audit-detail-footer"><button type="button" class="ui-button ui-button-outlined ui-color-primary" @ref="_closeButton" @onclick="CloseDetail">بستن</button></footer>
+        <footer class="log-detail-footer"><button type="button" class="ui-button ui-button-outlined ui-color-primary" @onclick="CloseDetail">بستن</button></footer>
     </AuditDetailDrawer>
 }

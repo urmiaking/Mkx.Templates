@@ -1,0 +1,34 @@
+@inject IAuthorizationService Authorization
+
+<nav class="settings-navigation" aria-label="بخش‌های تنظیمات">
+    @if (_loaded && _items.Count == 0) { <p class="ui-color-secondary">بخش قابل دسترسی وجود ندارد.</p> }
+    @foreach (var group in _items.GroupBy(item => item.Group))
+    {
+        <section class="settings-nav-section" aria-label="@group.Key" @key="group.Key">
+            <h3>@group.Key</h3>
+            @foreach (var item in group)
+            {
+                <NavLink href="@item.Route" Match="@item.Match" @key="item.Route">
+                    <UiIcon Icon="@item.Icon" /><span>@item.Title</span><UiIcon Icon="next" />
+                </NavLink>
+            }
+        </section>
+    }
+</nav>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthenticationStateTask { get; set; } = default!;
+    private IReadOnlyList<SettingsDestination> _items = [];
+    private int _generation;
+    private bool _loaded;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var generation = ++_generation;
+        _items = [];
+        _loaded = false;
+        var user = (await AuthenticationStateTask).User;
+        var visible = await SettingsNavigation.GetVisibleAsync(user, Authorization);
+        if (generation == _generation) { _items = visible; _loaded = true; }
+    }
+}

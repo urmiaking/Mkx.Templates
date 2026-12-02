@@ -20,6 +20,7 @@ using Microsoft.AspNetCore.Identity;
 using Mkx.Templates.Application.Abstractions;
 using Mkx.Templates.Sdk.Server.Domain.Identity;
 using Mkx.Templates.Infrastructure;
+using Mkx.Templates.Infrastructure.Auditing;
 using Mkx.Templates.Infrastructure.Extensions;
 using Mkx.Templates.Shared.Authorization;
 using Mkx.Templates.Shared.DTOs.Logging;
@@ -36,8 +37,13 @@ namespace Mkx.Templates.Tests;
 public sealed class TestHost : WebApplicationFactory<Program>
 {
     private readonly SqliteConnection connection = new("Data Source=:memory:");
+    private readonly IAuditChangeNotifier? auditNotifier;
     internal RecordingSmsSender Sms { get; } = new();
-    public TestHost() => connection.Open();
+    public TestHost(IAuditChangeNotifier? auditNotifier = null)
+    {
+        this.auditNotifier = auditNotifier;
+        connection.Open();
+    }
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -54,6 +60,7 @@ public sealed class TestHost : WebApplicationFactory<Program>
         {
             services.RemoveAll<AppDbContext>(); services.RemoveAll<DbContextOptions<AppDbContext>>(); services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
             services.AddDbContext<AppDbContext>(options => options.UseSqlite(connection));
+            if (auditNotifier is not null) services.AddSingleton(auditNotifier);
             services.RemoveAll<IDataProtectionProvider>();
             services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
             services.RemoveAll<ISmsSender>();

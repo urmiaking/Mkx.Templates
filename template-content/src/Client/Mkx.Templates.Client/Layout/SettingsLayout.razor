@@ -1,0 +1,10 @@
+@inherits LayoutComponentBase
+@layout MainLayout
+
+<div class="settings-layout" dir="rtl">
+    <aside class="settings-desktop-nav" aria-label="ناوبری تنظیمات">
+        <div class="settings-nav-heading"><UiIcon Icon="settings" /><h2>تنظیمات</h2></div>
+        <SettingsNavMenu />
+    </aside>
+    <div class="settings-detail">@Body</div>
+</div>

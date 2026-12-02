@@ -1,4 +1,5 @@
 using System.Globalization;
+using Mkx.Templates.Client.Components.UI;
 using System.Text.Json;
 using Microsoft.JSInterop;
 using Microsoft.AspNetCore.Components.Web.Virtualization;
@@ -89,10 +90,38 @@ public partial class SystemLogs
         .Where(item => string.IsNullOrEmpty(level) || string.Equals(item.Level, level, StringComparison.OrdinalIgnoreCase))
         .Sum(item => item.Count);
 
-    private string Share(int count)
+    private static readonly ActivityOverview.Option[] OverviewOptions = Levels.Select(level =>
+        new ActivityOverview.Option(level.Key, level.Label, level.Tone, level.Key == "Fatal")).ToArray();
+    private IReadOnlyDictionary<string, int>? OverviewCounts => _levels is { } levels
+        ? OverviewOptions.ToDictionary(option => option.Key, option => CountFor(levels, option.Key)) : null;
+
+    private bool _filtersOpen;
+    private string _draftLevel = "";
+    private int _draftPeriod;
+    private int ActiveFilterCount => (_level.Length > 0 ? 1 : 0) + (_hours != DefaultHours ? 1 : 0);
+
+    private void OpenFilters()
     {
-        var total = CountFor(_levels ?? [], null);
-        return (total > 0 ? 100d * count / total : 0d).ToString("0.##", CultureInfo.InvariantCulture);
+        _draftLevel = _level;
+        _draftPeriod = _hours;
+        _filtersOpen = true;
+    }
+
+    private void CloseFilters() => _filtersOpen = false;
+
+    private void ResetDraftFilters()
+    {
+        _draftLevel = "";
+        _draftPeriod = DefaultHours;
+    }
+
+    private void ApplyFilters()
+    {
+        _filtersOpen = false;
+        if (_level == _draftLevel && _hours == _draftPeriod) return;
+        _level = _draftLevel;
+        _hours = _draftPeriod;
+        StartFilter();
     }
 
     private void StartFilter()
@@ -167,7 +196,6 @@ public partial class SystemLogs
     {
         CloseDetail();
         await base.DisposeAsync();
-        if (_liveConnection is not null) await _liveConnection.DisposeAsync();
     }
 
     private static string LevelLabel(string? key) =>

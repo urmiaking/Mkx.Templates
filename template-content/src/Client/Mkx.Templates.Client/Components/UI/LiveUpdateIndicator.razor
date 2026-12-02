@@ -1,0 +1,129 @@
+@using System.Net
+@using Microsoft.AspNetCore.SignalR.Client
+@inject NavigationManager Navigation
+@implements IAsyncDisposable
+
+<span class="log-live @(_connected ? "is-live" : null)" role="status">
+    <span class="log-dot" aria-hidden="true"></span>@Label
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string HubPath { get; set; } = "";
+    [Parameter, EditorRequired] public string ChangeMessage { get; set; } = "";
+    [Parameter, EditorRequired] public EventCallback OnChange { get; set; }
+    [Parameter] public Func<bool>? IsLoading { get; set; }
+    [Parameter] public bool RefreshEnabled { get; set; } = true;
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private HubConnection? _connection;
+    private bool _connected, _retrying, _denied, _disposed;
+    private bool _refreshing, _pending;
+
+    private string Label => _connected ? "دریافت زنده"
+        : _denied ? "دریافت زنده در دسترس نیست"
+        : _retrying ? "در حال اتصال مجدد" : "در حال اتصال";
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _disposed) return Task.CompletedTask;
+
+        var token = _lifetime.Token;
+        var connection = new HubConnectionBuilder()
+            .WithUrl(Navigation.ToAbsoluteUri(HubPath))
+            .WithAutomaticReconnect()
+            .Build();
+        _connection = connection;
+        connection.On(ChangeMessage, () => InvokeAsync(() => RefreshAsync(token)));
+        connection.Reconnecting += _ => InvokeAsync(MarkReconnecting);
+        connection.Reconnected += _ => InvokeAsync(() => MarkConnectedAsync(token));
+        connection.Closed += _ => InvokeAsync(() => ReconnectAsync(connection, token));
+        return ConnectAsync(connection, token);
+    }
+
+    private Task ReconnectAsync(HubConnection connection, CancellationToken token)
+    {
+        MarkReconnecting();
+        return ConnectAsync(connection, token);
+    }
+
+    private async Task ConnectAsync(HubConnection connection, CancellationToken token)
+    {
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                try
+                {
+                    await connection.StartAsync(token);
+                    await MarkConnectedAsync(token);
+                    return;
+                }
+                catch (HttpRequestException ex) when (!_disposed && ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                {
+                    _denied = true;
+                    StateHasChanged();
+                    return;
+                }
+                catch (Exception ex) when (!token.IsCancellationRequested &&
+                    ex is HttpRequestException or IOException or InvalidOperationException or TimeoutException or OperationCanceledException)
+                {
+                    MarkReconnecting();
+                    await Task.Delay(TimeSpan.FromSeconds(5), token);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    private void MarkReconnecting()
+    {
+        if (_disposed) return;
+        _connected = false;
+        _retrying = true;
+        StateHasChanged();
+    }
+
+    private Task MarkConnectedAsync(CancellationToken token)
+    {
+        if (_disposed) return Task.CompletedTask;
+        _connected = true;
+        _retrying = false;
+        StateHasChanged();
+        return RefreshAsync(token);
+    }
+
+    private async Task RefreshAsync(CancellationToken token)
+    {
+        if (_disposed || !RefreshEnabled) return;
+        _pending = true;
+        if (_refreshing) return;
+
+        _refreshing = true;
+        try
+        {
+            while (_pending && !_disposed && RefreshEnabled)
+            {
+                // Coalesce bursts without interrupting an in-flight virtualized request.
+                await Task.Delay(350, token);
+                if (_disposed || !RefreshEnabled) break;
+                if (IsLoading?.Invoke() == true) continue;
+                _pending = false;
+                await OnChange.InvokeAsync();
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        finally
+        {
+            _pending = false;
+            _refreshing = false;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        _lifetime.Cancel();
+        try { if (_connection is not null) await _connection.DisposeAsync(); }
+        finally { _lifetime.Dispose(); }
+    }
+}

@@ -17,6 +17,10 @@ public sealed class AuditTrailController(IAuditTrailService service) : ApiContro
     public async Task<IActionResult> GetAll([FromQuery] AuditFilter filter, CancellationToken cancellationToken)
         => Ok(await service.GetAllAsync(filter, cancellationToken));
 
+    [HttpGet(ApiRoutes.AuditTrail.Window)]
+    public async Task<IActionResult> GetWindow([FromQuery] AuditFilter filter, CancellationToken cancellationToken)
+        => Ok(await service.GetWindowAsync(filter, cancellationToken));
+
     [HttpGet(ApiRoutes.AuditTrail.Get)]
     public async Task<IActionResult> Get(Guid id, CancellationToken cancellationToken)
         => Ok(await service.GetAsync(id, cancellationToken));
