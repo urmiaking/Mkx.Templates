@@ -85,22 +85,30 @@ public partial class SystemLogs
 
     private async Task ReloadAsync()
     {
-        if (IsDisposed || _storeEnabled == false) return;
+        if (IsDisposed || _storeEnabled == false || _listError) return;
         _pendingLiveRefresh = true;
         if (_refreshingLive) return;
 
         _refreshingLive = true;
         try
         {
-            while (_pendingLiveRefresh && !IsDisposed)
+            while (_pendingLiveRefresh && !IsDisposed && !_listError && _storeEnabled != false)
             {
+                // Coalesce bursts and let the current virtualized query finish before refreshing.
+                // RefreshDataAsync cancels an outstanding provider request.
+                await Task.Delay(350, CancellationToken);
+                if (IsDisposed || _listError || _storeEnabled == false) break;
+                if (_activeListLoads != 0) continue;
+
                 _pendingLiveRefresh = false;
                 if (_virtualList is not null) await _virtualList.RefreshDataAsync();
                 if (!IsDisposed) StateHasChanged();
             }
         }
+        catch (OperationCanceledException) when (CancellationToken.IsCancellationRequested) { }
         finally
         {
+            _pendingLiveRefresh = false;
             _refreshingLive = false;
         }
     }

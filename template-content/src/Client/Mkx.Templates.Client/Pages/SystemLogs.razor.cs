@@ -47,7 +47,16 @@ public partial class SystemLogs
         _ => "۲۴ ساعت اخیر"
     };
 
+    private int _activeListLoads;
+
     private async ValueTask<ItemsProviderResult<SystemLogSummary>> LoadAsync(ItemsProviderRequest request)
+    {
+        _activeListLoads++;
+        try { return await LoadWindowAsync(request); }
+        finally { _activeListLoads--; }
+    }
+
+    private async ValueTask<ItemsProviderResult<SystemLogSummary>> LoadWindowAsync(ItemsProviderRequest request)
     {
         var revision = _filterRevision;
         var token = request.CancellationToken;

@@ -20,6 +20,7 @@ public sealed class SqlSystemLogService(IConfiguration configuration) : ISystemL
 
     public async Task<SystemLogPage> GetAllAsync(SystemLogFilter filter, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!Enabled) return new(false, [], []);
 
         await using var connection = OpenConnection();
@@ -58,6 +59,12 @@ public sealed class SqlSystemLogService(IConfiguration configuration) : ISystemL
 
             return new(true, entries, levels);
         }
+        catch (SqlException ex) when (cancellationToken.IsCancellationRequested)
+        {
+            // SqlClient can report an interrupted command as SqlException instead of cancellation.
+            // The caller has already cancelled; never turn that into a diagnostic error or retry.
+            throw new OperationCanceledException("The SQL log read was cancelled.", ex, cancellationToken);
+        }
         catch (SqlException ex) when (ex.Number == 208)
         {
             // Before the sink creates its table, there are no persisted events.
@@ -67,6 +74,7 @@ public sealed class SqlSystemLogService(IConfiguration configuration) : ISystemL
 
     public async Task<SystemLogDetail?> GetAsync(int id, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!Enabled) return null;
 
         await using var connection = OpenConnection();
@@ -84,6 +92,12 @@ public sealed class SqlSystemLogService(IConfiguration configuration) : ISystemL
             await using var reader = await command.ExecuteReaderAsync(CommandBehavior.SingleRow, cancellationToken);
             if (!await reader.ReadAsync(cancellationToken)) return null;
             return new(ReadSummary(reader), ReadText(reader, 5), ReadText(reader, 6), ReadText(reader, 7));
+        }
+        catch (SqlException ex) when (cancellationToken.IsCancellationRequested)
+        {
+            // SqlClient can report an interrupted command as SqlException instead of cancellation.
+            // The caller has already cancelled; never turn that into a diagnostic error or retry.
+            throw new OperationCanceledException("The SQL log read was cancelled.", ex, cancellationToken);
         }
         catch (SqlException ex) when (ex.Number == 208)
         {
