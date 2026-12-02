@@ -11,8 +11,6 @@
 		<PackageReference Include="Serilog.Settings.Configuration" />
 		<PackageReference Include="Serilog.Sinks.Async" />
 		<PackageReference Include="Serilog.Sinks.MSSqlServer" />
-		<PackageReference Include="Serilog.UI" />
-		<PackageReference Include="Serilog.UI.MsSqlServerProvider" />
 		<PackageReference Include="Swashbuckle.AspNetCore" />
 	</ItemGroup>
 

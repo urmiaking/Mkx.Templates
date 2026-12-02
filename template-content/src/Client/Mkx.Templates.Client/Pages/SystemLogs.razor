@@ -1,0 +1,185 @@
+@attribute [Route(ClientRoutes.Logs.Index)]
+@attribute [Authorize(Roles = BuiltinRoles.Administrators)]
+@inherits AppComponentBase
+@using Mkx.Templates.Shared.DTOs.Logging
+@using Microsoft.AspNetCore.Components.Web.Virtualization
+@inject IJSRuntime JS
+@inject ISystemLogService LogService
+
+<PageTitle>لاگ‌های سامانه</PageTitle>
+
+<AccountShell Title="لاگ‌های سامانه" Description="رویدادهای برنامه را پیدا کنید و علت خطاها را دنبال کنید." Eyebrow="مدیریت سامانه">
+    @if (_storeEnabled != false)
+    {
+        @if (_levels is not null || !_listError)
+        {
+            <section class="log-overview" aria-label="توزیع سطح رویدادها">
+                <div class="log-overview-title">
+                    <div><UiIcon Icon="chart-bar" /><h2>توزیع رویدادها</h2></div>
+                    <span>@PeriodLabel</span>
+                </div>
+                <div class="log-levels" role="group" aria-label="فیلتر سطح رویداد">
+                    @foreach (var level in Levels)
+                    {
+                        @if (_levels is null)
+                        {
+                            <div class="log-level log-level-skeleton" aria-hidden="true"><span></span><span></span></div>
+                        }
+                        else
+                        {
+                            var count = CountFor(_levels, level.Key);
+                            <button type="button" class="log-level @level.Tone" aria-pressed="@(_level == level.Key ? "true" : "false")"
+                                    @key="level.Key" @onclick="() => LevelChanged(level.Key)">
+                                <span class="log-level-label"><span class="log-dot" aria-hidden="true"></span>@level.Label</span>
+                                <strong>@count.ToString("N0")</strong>
+                                <span class="log-level-track" aria-hidden="true"><span style="@($"width:{Share(count)}%")"></span></span>
+                            </button>
+                        }
+                    }
+                </div>
+            </section>
+        }
+
+        <section class="log-list" aria-label="فهرست رویدادها">
+            <div class="log-list-heading">
+                <h2>فهرست رویدادها</h2>
+                <div class="log-list-status">
+                    <span><UiIcon Icon="clock" /> زمان سرور</span>
+                    <span class="log-live @(_liveConnected ? "is-live" : null)" role="status"><span class="log-dot" aria-hidden="true"></span>@LiveLabel</span>
+                </div>
+            </div>
+            <div class="log-filters">
+                <UiTextField Label="جست‌وجو" Placeholder="پیام، منبع، متن خطا یا شناسه" MaxLength="200"
+                             Value="@_search" ValueChanged="SearchChanged" DebounceInterval="350" />
+                <UiSelect T="int" Label="بازهٔ زمانی" Value="@_hours" ValueChanged="PeriodChanged" ShowPlaceholder="false">
+                    <option value="1">۱ ساعت اخیر</option>
+                    <option value="24">۲۴ ساعت اخیر</option>
+                    <option value="168">۷ روز اخیر</option>
+                    <option value="720">۳۰ روز اخیر</option>
+                    <option value="0">همهٔ زمان‌ها</option>
+                </UiSelect>
+                @if (HasFilters)
+                {
+                    <UiButton StartIcon="close" OnClick="ResetFilters">پاک کردن فیلترها</UiButton>
+                }
+            </div>
+            <div class="log-columns" aria-hidden="true"><span>سطح</span><span>پیام و منبع</span><span>زمان ثبت</span><span>جزئیات</span></div>
+            <div @key="_filterRevision" class="log-scroll @(_filterRevision > 0 ? "log-filtered" : null)" tabindex="0"
+                 role="region" aria-label="رویدادهای ثبت‌شده" aria-busy="@(!_listLoaded ? "true" : "false")">
+                @if (!_listLoaded)
+                {
+                    <div class="log-initial-skeleton" role="status" aria-label="در حال دریافت رویدادها">
+                        @for (var index = 0; index < 6; index++)
+                        {
+                            <div class="log-row log-skeleton-row" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+                        }
+                    </div>
+                }
+                <Virtualize TItem="SystemLogSummary" @ref="_virtualList" ItemsProvider="LoadAsync"
+                            ItemSize="88" OverscanCount="4" ItemComparer="EqualityComparer<SystemLogSummary>.Default">
+                    <ItemContent Context="entry">
+                        <article @key="entry.Id" class="log-row">
+                            <span class="log-badge @LevelTone(entry.Level)"><span class="log-dot" aria-hidden="true"></span>@LevelLabel(entry.Level)</span>
+                            <div class="log-event-cell">
+                                <bdi class="log-message">@(string.IsNullOrWhiteSpace(entry.Message) ? "بدون پیام" : entry.Message)</bdi>
+                                @if (!string.IsNullOrWhiteSpace(entry.Source))
+                                {
+                                    <bdi dir="ltr" class="log-source">@entry.Source</bdi>
+                                }
+                            </div>
+                            <time class="log-date" datetime="@MachineDate(entry.Timestamp)"><bdi>@FormatDate(entry.Timestamp)</bdi></time>
+                            <UiButton Class="log-detail-action" Variant="Variant.Outlined" EndIcon="next" OnClick="() => OpenAsync(entry)"
+                                      aria-label="@($"جزئیات رویداد {entry.Id}")" aria-haspopup="dialog">جزئیات</UiButton>
+                        </article>
+                    </ItemContent>
+                    <Placeholder Context="_">
+                        <div class="log-row log-skeleton-row" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+                    </Placeholder>
+                    <EmptyContent>
+                        @if (_listError)
+                        {
+                            <div class="log-empty" role="alert">
+                                <UiIcon Icon="warning" /><strong>دریافت رویدادها انجام نشد</strong>
+                                <UiButton Variant="Variant.Outlined" OnClick="RetryLoadingAsync">تلاش دوباره</UiButton>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="log-empty">
+                                <UiIcon Icon="list" /><strong>رویدادی در این بازه پیدا نشد</strong>
+                                @if (HasFilters)
+                                {
+                                    <UiButton OnClick="ResetFilters">پاک کردن فیلترها</UiButton>
+                                }
+                                else
+                                {
+                                    <UiButton OnClick="() => PeriodChanged(0)">نمایش همهٔ زمان‌ها</UiButton>
+                                }
+                            </div>
+                        }
+                    </EmptyContent>
+                </Virtualize>
+            </div>
+            <div class="log-results">@if (_listLoaded && !_listError) { <span>@_total.ToString("N0") رویداد</span> }</div>
+        </section>
+    }
+    else
+    {
+        <div class="log-list log-empty" role="status">
+            <UiIcon Icon="info" /><strong>ذخیره‌سازی لاگ در SQL غیرفعال است</strong>
+        </div>
+    }
+</AccountShell>
+
+@if (_selected is { } selected)
+{
+    <div class="log-overlay">
+        <UiModal @key="selected.Id" Title="جزئیات رویداد" Class="log-detail-panel" OnClose="CloseDetail">
+            <div class="log-detail-body" aria-busy="@_detailLoading">
+                <div class="log-detail-heading">
+                    <span class="log-badge @LevelTone(selected.Level)"><span class="log-dot" aria-hidden="true"></span>@LevelLabel(selected.Level)</span>
+                    <bdi dir="ltr" class="log-event-id">#@selected.Id</bdi>
+                    <time class="log-date" datetime="@MachineDate(selected.Timestamp)"><bdi>@FormatDate(selected.Timestamp)</bdi></time>
+                </div>
+                @if (_detailLoading)
+                {
+                    <div class="log-detail-skeleton" role="status" aria-label="در حال دریافت جزئیات"><span></span><span></span><span></span></div>
+                }
+                else if (_detailError is not null)
+                {
+                    <div class="log-empty" role="alert">
+                        <UiIcon Icon="warning" /><strong>@_detailError</strong>
+                        <UiButton StartIcon="refresh" OnClick="() => OpenAsync(selected)">تلاش دوباره</UiButton>
+                    </div>
+                }
+                else if (_detail is { } detail)
+                {
+                    <section class="log-detail-message">
+                        <h3>پیام رویداد</h3>
+                        <p dir="auto">@(string.IsNullOrWhiteSpace(detail.Event.Message) ? "بدون پیام" : detail.Event.Message)</p>
+                        @if (!string.IsNullOrWhiteSpace(detail.Event.Source))
+                        {
+                            <bdi dir="ltr" class="log-source">@detail.Event.Source</bdi>
+                        }
+                    </section>
+                    @if (!string.IsNullOrWhiteSpace(detail.Exception))
+                    {
+                        <LogDetailSection Title="خطا و رد پشته" Text="@detail.Exception" IsError="true" InitiallyExpanded="true" />
+                    }
+                    @if (!string.IsNullOrWhiteSpace(detail.MessageTemplate) && detail.MessageTemplate != detail.Event.Message)
+                    {
+                        <LogDetailSection Title="الگوی پیام" Text="@detail.MessageTemplate" Direction="auto" />
+                    }
+                    @if (!string.IsNullOrWhiteSpace(detail.Properties))
+                    {
+                        <LogDetailSection Title="ویژگی‌های ساختاریافته" Text="@detail.Properties" />
+                    }
+                }
+            </div>
+            <footer class="log-detail-footer">
+                <UiButton StartIcon="copy" Variant="Variant.Outlined" OnClick="CopyAsync" Disabled="@(_detail is null)">کپی JSON</UiButton>
+                <span class="log-copy-status" role="status">@_copyStatus</span>
+            </footer>
+        </UiModal>
+    </div>
+}

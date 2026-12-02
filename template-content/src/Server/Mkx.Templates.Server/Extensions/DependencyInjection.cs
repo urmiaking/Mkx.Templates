@@ -30,7 +30,6 @@ public static class DependencyInjection
                 .AddAuthOptions(configuration)
                 .AddOidcProviderOptions(configuration)
                 .AddHostingSecurity(configuration)
-                .AddSerilogUiService(configuration)
                 .DiscoverServices()
                 .AddSignalRServer();
 
@@ -136,6 +135,8 @@ public static class DependencyInjection
 
         internal IServiceCollection AddSignalRServer()
         {
+            services.AddSingleton<SystemLogFeed>();
+            services.AddHostedService(services => services.GetRequiredService<SystemLogFeed>());
             services.AddSignalR(options =>
             {
                 options.EnableDetailedErrors = false;

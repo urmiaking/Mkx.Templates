@@ -10,6 +10,9 @@
     <AuthorizeView Policy="@AppPolicies.AuditTrail.View">
         <NavLink href="@ClientRoutes.AuditTrail.Index"><UiIcon Icon="history" /><span>تاریخچه تغییرات</span></NavLink>
     </AuthorizeView>
+    <AuthorizeView Roles="@BuiltinRoles.Administrators">
+        <NavLink href="@ClientRoutes.Logs.Index"><UiIcon Icon="activity" /><span>لاگ‌های سامانه</span></NavLink>
+    </AuthorizeView>
     <AuthorizeView Policy="@AppPolicies.Users.View">
         <NavLink href="@ClientRoutes.Users.Index" Match="NavLinkMatch.All"><UiIcon Icon="users" /><span>کاربران</span></NavLink>
         <NavLink href="@ClientRoutes.Users.RoleClaims"><UiIcon Icon="key" /><span>نقش‌ها و دسترسی‌ها</span></NavLink>

@@ -1,0 +1,85 @@
+.log-detail-section {
+    border: 1px solid var(--ui-border);
+    border-radius: 11px;
+    margin-block: 9px;
+    overflow: hidden;
+}
+
+.log-detail-section h3 {
+    margin: 0;
+    font-size: inherit;
+}
+
+.log-detail-section button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    width: 100%;
+    padding: 9px 13px;
+    border: 0;
+    background: var(--ui-surface);
+    color: var(--ui-heading);
+    cursor: pointer;
+    font: inherit;
+    font-size: .86rem;
+    font-weight: 700;
+    text-align: start;
+}
+
+.log-detail-section button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -3px;
+}
+
+.log-detail-error button {
+    color: var(--ui-error);
+    background: var(--ui-danger-soft);
+}
+
+.log-detail-section button ::deep .ui-icon {
+    width: 17px;
+    height: 17px;
+}
+
+.log-detail-chevron {
+    display: flex;
+    margin-inline-start: auto;
+    transition: transform .24s var(--ui-motion);
+}
+
+button[aria-expanded="true"] .log-detail-chevron {
+    transform: rotate(180deg);
+}
+
+.log-detail-content {
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition: grid-template-rows .26s var(--ui-motion), visibility .26s;
+}
+
+.log-detail-content.is-expanded {
+    grid-template-rows: 1fr;
+    visibility: visible;
+}
+
+.log-detail-inner {
+    min-height: 0;
+    overflow: hidden;
+}
+
+.log-detail-inner pre {
+    color: var(--ui-text-primary);
+    margin: 0;
+    padding: 13px;
+    background: var(--ui-soft);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: .77rem;
+    line-height: 1.75;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .log-detail-content, .log-detail-chevron { transition: none; }
+}

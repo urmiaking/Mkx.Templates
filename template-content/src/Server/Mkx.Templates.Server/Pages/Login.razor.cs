@@ -40,7 +40,7 @@ public partial class Login
         if (_options.AllowLocal)
         {
             _browserKey = LoginCaptchaService.GetBrowserKey(HttpContext);
-            HttpContext.Response.Headers.CacheControl = "no-store";
+            HttpContext.Response.Headers.CacheControl = "no-cache, no-store";
             if (HttpMethods.IsGet(HttpContext.Request.Method) && Captcha.IsRequired(_browserKey)) IssueCaptcha();
         }
 

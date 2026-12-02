@@ -31,6 +31,10 @@ Static SSR recovery gives the input its native `Input.OtpCode` name and opts int
 
 The shared `ClaimsTreeDialog` uses a labeled search and bulk actions aligned at the input baseline, compact native checkbox lists, semantic fieldsets and one modest indentation per tree level. Avoid individual node cards, repeated key icons and always-visible technical identifiers; identifiers remain searchable and available as titles. Desktop choices are at least 40px high, mobile choices at least 44px. Bulk selection includes hidden/filter-excluded permissions; filtering never modifies selection. Artificial Category_ nodes are excluded from the saved claim list. Role saves execute before closing the dialog via its SaveChanges callback; failures retain selections and show an inline retryable error. The shared modal owns scrolling and keeps its action footer reachable.
 
+## System logs
+
+The administrator page uses `AccountShell`, the workspace palette and Persian RTL layout. Severity counts are keyboard-operable filters with an animated selection. The virtual list loads the visible range from the server, uses skeletons while loading, and refreshes that range on SignalR notifications. Filters reset the scroll position and animate the next result set. The native side panel uses a scrollable body, expandable diagnostic sections and a reachable JSON copy action. Keep virtualization rows a uniform height at each breakpoint and respect reduced motion for selection, results, skeletons and accordion transitions. Stack traces and XML properties display left to right.
+
 ## Startup splash
 The non-prerendered WASM host uses a native determinate progress meter and the runtime's `--blazor-load-percentage` root CSS property, observed by `js/app-startup.js`. Display Persian percentages and switch to the preparation message at 100%; remove the overlay only after `BaseLayout` completes its initial appearance setup. Respect reduced motion and keep static SSR account routes free of the splash. Never simulate boot progress with a timer.
 

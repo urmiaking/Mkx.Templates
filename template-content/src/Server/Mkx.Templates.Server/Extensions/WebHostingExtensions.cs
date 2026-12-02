@@ -4,9 +4,8 @@ using Mkx.Templates.Infrastructure.Extensions;
 using Mkx.Templates.Sdk.Server.Api.Middlewares;
 using Mkx.Templates.Sdk.Server.Shared.Authorization;
 using Mkx.Templates.Server.Components;
-using Mkx.Templates.Server.Middlewares;
+using Mkx.Templates.Server.Hubs;
 using Mkx.Templates.Shared.Routes;
-using Serilog.Ui.Web.Extensions;
 using System.Reflection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
@@ -62,8 +61,6 @@ public static class WebHostingExtensions
             app.UseRateLimiter();
             app.UseAuthorization();
 
-            app.UseMiddleware<PathRoleAuthorizationMiddleware>(ClientRoutes.Logs.Base, BuiltinRoles.Administrators);
-
             app.UseAntiforgery();
 
             app.MapStaticAssets();
@@ -72,9 +69,11 @@ public static class WebHostingExtensions
             app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
             app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
 
-            if (app.Configuration.GetValue<bool>("Logging:UseSqlStore")) app.UseSerilogUi();
+            app.MapGet("/serilog-ui", () => Results.Redirect(ClientRoutes.Logs.Index))
+                .RequireAuthorization(policy => policy.RequireRole(BuiltinRoles.Administrators));
 
             app.MapControllers();
+            app.MapHub<SystemLogHub>(ApiRoutes.Logs.Live, options => options.CloseOnAuthenticationExpiration = true);
             app.MapRazorComponents<App>()
                 .AddInteractiveServerRenderMode()
                 .AddInteractiveWebAssemblyRenderMode()

@@ -1,10 +1,5 @@
-using Mkx.Templates.Sdk.Shared.Utilities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Serilog.Ui.Core.Extensions;
-using Serilog.Ui.MsSqlServerProvider.Extensions;
-using Serilog.Ui.Web.Extensions;
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
@@ -44,20 +39,5 @@ public static class ServiceCollectionExtensions
             return services;
         }
 
-        public IServiceCollection AddSerilogUiService(IConfiguration configuration)
-        {
-            if (!configuration.GetValue<bool>("Logging:UseSqlStore")) return services;
-            services.AddSerilogUi(opts =>
-            {
-                opts.UseSqlServer(options =>
-                {
-                    options
-                        .WithConnectionString(configuration.GetConnectionString("Mkx.Templates")!)
-                        .WithTable("Logs");
-                });
-            });
-
-            return services;
-        }
     }
 }

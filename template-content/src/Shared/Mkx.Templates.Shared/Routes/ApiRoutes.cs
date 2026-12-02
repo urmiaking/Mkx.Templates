@@ -11,6 +11,14 @@ public static class ApiRoutes
     }
 #endif
 
+    public static class Logs
+    {
+        public const string Base = "/api/logs";
+        public const string Get = "{id:int:min(1)}";
+        public const string Live = Base + "/live";
+        public const string LogsChanged = "LogsChanged";
+    }
+
     public static class AuditTrail
     {
         public const string Base = "/api/audit-trail";

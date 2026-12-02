@@ -22,6 +22,7 @@ using Mkx.Templates.Sdk.Server.Domain.Identity;
 using Mkx.Templates.Infrastructure;
 using Mkx.Templates.Infrastructure.Extensions;
 using Mkx.Templates.Shared.Authorization;
+using Mkx.Templates.Shared.DTOs.Logging;
 #if (IncludeSample)
 using Mkx.Templates.Shared.DTOs.SampleItems;
 #endif
@@ -36,8 +37,7 @@ public sealed class TestHost : WebApplicationFactory<Program>
 {
     private readonly SqliteConnection connection = new("Data Source=:memory:");
     internal RecordingSmsSender Sms { get; } = new();
-    private readonly bool sqlLogging;
-    public TestHost(bool sqlLogging = false) { this.sqlLogging = sqlLogging; connection.Open(); }
+    public TestHost() => connection.Open();
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -47,7 +47,7 @@ public sealed class TestHost : WebApplicationFactory<Program>
             ["ConnectionStrings:Mkx.Templates"] = "Server=localhost;Database=unused;Integrated Security=true;TrustServerCertificate=true",
             ["Database:ApplyMigrationsOnStartup"] = "false",
             ["Database:SeedOnStartup"] = "false",
-            ["Logging:UseSqlStore"] = sqlLogging.ToString(),
+            ["Logging:UseSqlStore"] = "false",
             ["BootstrapAdmin:Enabled"] = "false"
         }));
         builder.ConfigureTestServices(services =>
@@ -167,7 +167,21 @@ public class ApiTests
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
-    private static async Task CsrfAsync(HttpClient client) { using var response = await client.GetAsync(ApiUrls.Accounts.Antiforgery(), Token); var body = await response.Content.ReadAsStringAsync(Token); Assert.True(response.IsSuccessStatusCode, body); var token = await response.Content.ReadFromJsonAsync<AntiforgeryResponse>(Token); client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN"); client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", token!.RequestToken); }
+    private static async Task CsrfAsync(HttpClient client)
+    {
+        using var response = await client.GetAsync(ApiUrls.Accounts.Antiforgery(), Token);
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(Token));
+        AssertAntiforgeryCacheHeaders(response);
+        var token = await response.Content.ReadFromJsonAsync<AntiforgeryResponse>(Token);
+        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", token!.RequestToken);
+    }
+
+    private static void AssertAntiforgeryCacheHeaders(HttpResponseMessage response)
+    {
+        Assert.True(response.Headers.CacheControl is { NoCache: true, NoStore: true });
+        Assert.Contains(response.Headers.Pragma, directive => directive.Name == "no-cache");
+    }
     private static async Task CreatePhoneUserAsync(TestHost host)
     {
         using var scope = host.Services.CreateScope();
@@ -224,6 +238,7 @@ public class ApiTests
         Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
         Assert.Contains("<form", html);
         Assert.Contains("__RequestVerificationToken", html);
+        AssertAntiforgeryCacheHeaders(response);
         if (path.EndsWith("/Login", StringComparison.Ordinal))
         {
             Assert.Contains("name=\"Input.Username\"", html);
@@ -234,29 +249,61 @@ public class ApiTests
         else Assert.Contains("name=\"Input.PhoneNumber\"", html);
     }
     [Fact]
-    public async Task AdministratorCanOpenSqlLogUi()
+    public async Task AdministratorCanOpenNativeLogPageAndOldBookmarkRedirects()
     {
-        using var host = new TestHost(sqlLogging: true);
+        using var host = new TestHost();
         using var client = host.Client($"Role:{Mkx.Templates.Sdk.Server.Shared.Authorization.BuiltinRoles.Administrators}");
-        using var entry = await client.GetAsync(ClientRoutes.Logs.Base, Token);
-        Assert.Equal(HttpStatusCode.MovedPermanently, entry.StatusCode);
-        Assert.EndsWith("/serilog-ui/", entry.Headers.Location!.OriginalString);
-        using var response = await client.GetAsync(entry.Headers.Location, Token);
-        var html = await response.Content.ReadAsStringAsync(Token);
-        Assert.True(response.StatusCode == HttpStatusCode.OK, $"{response.StatusCode} {response.Headers.Location}\n{html}");
+        using var entry = await client.GetAsync("/serilog-ui", Token);
+        Assert.Equal(HttpStatusCode.Redirect, entry.StatusCode);
+        Assert.Equal(ClientRoutes.Logs.Index, entry.Headers.Location!.OriginalString);
+        using var response = await client.GetAsync(ClientRoutes.Logs.Index, Token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("text/html", response.Content.Headers.ContentType!.MediaType!);
-        Assert.Contains("Serilog", html, StringComparison.OrdinalIgnoreCase);
     }
+
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task LogUiRejectsAnonymousAndNonAdministrator(bool authenticated)
+    [InlineData(false, HttpStatusCode.Unauthorized)]
+    [InlineData(true, HttpStatusCode.Forbidden)]
+    public async Task LogApiRejectsAnonymousAndNonAdministrator(bool authenticated, HttpStatusCode status)
     {
-        using var host = new TestHost(sqlLogging: true);
+        using var host = new TestHost();
         using var client = authenticated ? host.Client("Unrelated") : host.Client();
-        using var response = await client.GetAsync("/serilog-ui/index.html", Token);
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal(ClientRoutes.Accounts.AccessDenied, response.Headers.Location?.OriginalString);
+        using var list = await client.GetAsync(ApiRoutes.Logs.Base, Token);
+        using var detail = await client.GetAsync(ApiUrls.Logs.Get(1), Token);
+        using var negotiate = await client.PostAsync(ApiRoutes.Logs.Live + "/negotiate?negotiateVersion=1", null, Token);
+        Assert.Equal(status, list.StatusCode);
+        Assert.Equal(status, detail.StatusCode);
+        Assert.Equal(status, negotiate.StatusCode);
+    }
+
+    [Fact]
+    public async Task LogFeedAcceptsAdministratorNegotiation()
+    {
+        using var host = new TestHost();
+        using var client = host.Client($"Role:{Mkx.Templates.Sdk.Server.Shared.Authorization.BuiltinRoles.Administrators}");
+        using var response = await client.PostAsync(ApiRoutes.Logs.Live + "/negotiate?negotiateVersion=1", null, Token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("connectionToken", await response.Content.ReadAsStringAsync(Token));
+    }
+
+    [Fact]
+    public async Task LogApiReportsDisabledSqlStorageAndValidatesFilters()
+    {
+        using var host = new TestHost();
+        using var client = host.Client($"Role:{Mkx.Templates.Sdk.Server.Shared.Authorization.BuiltinRoles.Administrators}");
+        using var response = await client.GetAsync(ApiRoutes.Logs.Base, Token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var page = await response.Content.ReadFromJsonAsync<SystemLogPage>(Token);
+        Assert.NotNull(page);
+        Assert.False(page.Enabled);
+        Assert.Empty(page.Entries);
+        Assert.Empty(page.Levels);
+
+        using var missing = await client.GetAsync(ApiUrls.Logs.Get(1), Token);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        using var invalid = await client.GetAsync(ApiUrls.Logs.List(new(Take: 101, Level: "Unknown")), Token);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
     }
 #if (IncludeSample)
     [Fact] public async Task AnonymousApiReturns401WithoutHtmlRedirect() { using var host = new TestHost(); using var client = host.Client(); using var response = await client.GetAsync(ApiUrls.SampleItems.List(new()), Token); Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode); Assert.Null(response.Headers.Location); }

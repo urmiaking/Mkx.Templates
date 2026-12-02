@@ -7,12 +7,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\Sdk\Mkx.Templates.Sdk.Server.Infrastructure\Mkx.Templates.Sdk.Server.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Shared\Mkx.Templates.Sdk.Shared\Mkx.Templates.Sdk.Shared.csproj" />
+    <ProjectReference Include="..\..\Shared\Mkx.Templates.Shared\Mkx.Templates.Shared.csproj" />
     <ProjectReference Include="..\Mkx.Templates.Domain\Mkx.Templates.Domain.csproj" />
   </ItemGroup>
 

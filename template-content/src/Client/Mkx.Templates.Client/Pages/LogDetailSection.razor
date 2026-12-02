@@ -1,0 +1,30 @@
+<section class="log-detail-section @(IsError ? "log-detail-error" : null)">
+    <h3>
+        <button type="button" aria-expanded="@(_expanded ? "true" : "false")" aria-controls="@_contentId" @onclick="Toggle">
+            @if (IsError)
+            {
+                <UiIcon Icon="warning" />
+            }
+            <span>@Title</span>
+            <span class="log-detail-chevron"><UiIcon Icon="expand" /></span>
+        </button>
+    </h3>
+    <div id="@_contentId" class="log-detail-content @(_expanded ? "is-expanded" : null)" aria-hidden="@(_expanded ? "false" : "true")">
+        <div class="log-detail-inner"><pre dir="@Direction">@Text</pre></div>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+    [Parameter] public string Direction { get; set; } = "ltr";
+    [Parameter] public bool IsError { get; set; }
+    [Parameter] public bool InitiallyExpanded { get; set; }
+
+    private readonly string _contentId = $"log-detail-{Guid.NewGuid():N}";
+    private bool _expanded;
+
+    protected override void OnInitialized() => _expanded = InitiallyExpanded;
+
+    private void Toggle() => _expanded = !_expanded;
+}

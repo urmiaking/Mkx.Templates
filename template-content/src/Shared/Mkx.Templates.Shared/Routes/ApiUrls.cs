@@ -18,6 +18,12 @@ public static class ApiUrls
     }
 #endif
 
+    public static class Logs
+    {
+        public static string List(DTOs.Logging.SystemLogFilter filter) => ApiRoutes.Logs.Base.AppendQueryString(filter);
+        public static string Get(int id) => BuildUrl(ApiRoutes.Logs.Base, id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
     public static class AuditTrail
     {
         public static string List(Mkx.Templates.Shared.DTOs.Auditing.AuditFilter filter) => ApiRoutes.AuditTrail.Base.AppendQueryString(new { filter.Skip, filter.Take, filter.Search, filter.Action, FromUtc = filter.FromUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture), ToUtc = filter.ToUtc?.ToString("O", System.Globalization.CultureInfo.InvariantCulture) });

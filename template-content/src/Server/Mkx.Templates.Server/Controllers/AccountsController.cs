@@ -57,10 +57,7 @@ public class AccountsController(
     [HttpGet(ApiRoutes.Accounts.Antiforgery)]
     [AllowAnonymous]
     public IActionResult GetAntiforgeryToken()
-    {
-        Response.Headers.CacheControl = "no-store";
-        return Ok(new AntiforgeryResponse(antiforgery.GetAndStoreTokens(HttpContext).RequestToken!));
-    }
+        => Ok(new AntiforgeryResponse(antiforgery.GetAndStoreTokens(HttpContext).RequestToken!));
 
     /// <summary>
     /// Returns the current user's authentication claims for WASM client initialization.

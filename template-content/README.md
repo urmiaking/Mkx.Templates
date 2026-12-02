@@ -63,7 +63,7 @@ PWA registration is production-only and controlled by `Features:Pwa`. It caches 
 
 The workspace uses local Vazirmatn with IRANSans as fallback. Its light theme follows the navy/teal reference; dark mode uses charcoal surfaces and saturated jade accents. The fixed desktop sidebar, mobile central action, full-height notification panel and centered authentication card share the same tokens. `UiOtpField` provides the reference’s six-cell presentation for recovery, phone verification and authenticator setup. Vazirmatn’s SIL OFL license is bundled under `wwwroot/fonts/vazir/OFL.txt`.
 
-SQL logging and the administrator-only `/serilog-ui` page are enabled by default (`Logging:UseSqlStore=true`). Navigate to this page with a full server load. Set the flag to false only when deliberately disabling this feature.
+Open **لاگ‌های سامانه** in the administrator workspace (`/logs`) to browse SQL-backed Serilog events as they are persisted, filter by time and severity, and copy event details as JSON. SQL logging is enabled by default (`Logging:UseSqlStore=true`). Setting the flag to false disables the SQL log store.
 
 ## Product setup
 

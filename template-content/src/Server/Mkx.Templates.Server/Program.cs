@@ -2,6 +2,7 @@ using Mkx.Templates.Server.Extensions;
 using Mkx.Templates.Infrastructure;
 using Mkx.Templates.Sdk.Server.Api.Extensions;
 using Mkx.Templates.Sdk.Server.Infrastructure.Extensions;
+using Mkx.Templates.Server.Services;
 
 try
 {
@@ -24,7 +25,7 @@ try
         await app.SeedDatabaseAsync();
 
     if (app.Configuration.GetValue<bool>("Logging:UseSqlStore"))
-        app.ConfigureSqlSerilog();
+        app.ConfigureSqlSerilog(app.Services.GetRequiredService<SystemLogFeed>().NotifyPersisted);
 
     app.ConfigurePipeline();
 

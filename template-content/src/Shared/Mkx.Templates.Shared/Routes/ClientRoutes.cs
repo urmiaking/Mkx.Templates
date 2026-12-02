@@ -42,7 +42,7 @@ public static class ClientRoutes
 
     public static class Logs
     {
-        public const string Base = "/serilog-ui";
+        public const string Index = "/logs";
     }
 
     public static class AuditTrail

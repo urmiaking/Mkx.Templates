@@ -9,7 +9,7 @@
 | Database:SeedOnStartup | false in production; true in Development |
 | BootstrapAdmin:Enabled | false; when enabled requires Username/Password secrets |
 | Features:Pwa | true; registration only outside Development; updates activate automatically when the current page is safe to reload |
-| Logging:UseSqlStore | true; enables both SQL sink and protected log UI when true |
+| Logging:UseSqlStore | true. Enables the SQL sink and event retrieval on the administrator log page |
 | ReverseProxy:KnownProxies | explicit trusted IPs; keep framework loopback defaults, never trust arbitrary forwarded addresses |
 | Sms:Endpoint | empty; SMS workflows fail rather than pretend to send |
 | Sms:ApiKey | optional secret sent as X-API-Key |
@@ -24,11 +24,15 @@ Auth/verification mutations are limited to 20 per minute per client IP; other mu
 
 MapStaticAssets owns the fingerprinted/compressed public asset endpoints and cache headers. Do not add a global static-cache middleware: successful dynamic HTML, account responses and health checks must not inherit public asset caching.
 
+Responses that issue antiforgery tokens use both `no-cache` and `no-store`. Keep both directives when setting a cache header before token generation so ASP.NET Core can preserve it.
+
 ## SMS adapter
 
 SmsSender is a typed HttpClient with a 15-second timeout. Configure an HTTPS webhook receiving JSON `{ phoneNumber, message }`, optionally authenticated with X-API-Key. A 2xx means accepted, not delivered; non-2xx is a failure. Configure your provider adapter when its contract differs. No automatic retry is applied to sends because retries can duplicate messages; add idempotency/delivery status using the chosen provider's contract. Replace ISmsSender in DI rather than duplicating scanning registrations.
 
 ## Observability and business audit
+
+The administrator log page at `/logs` reads the standard Serilog SQL Server columns from `dbo.Logs` in the project database. It supports literal search across message, exception, source and event ID, severity counts for the current search and time window, and newest-first virtual scrolling. SignalR sends a change notification after each successful SQL batch. The sink buffers events for up to 250 ms before starting a write under normal load. Reconnected browsers catch up through the API. Live notifications cover writes performed by application instances using this sink. Configure a shared SignalR backplane when multiple replicas write to the same log table. Event details show the diagnostic message, stack trace, message template and XML properties when present. The page labels timestamps as server time because the default sink stores local wall-clock values. Keep the sink pointed to this table with its default timestamp and XML property options. The page offers read-only access. The database operator controls retention.
 
 ProblemDetails includes traceId/instance; ASP.NET Core supplies Activity-based request tracing and runtime meters. Console application logs are enabled; SQL storage/UI is optional. Connect your chosen OpenTelemetry/exporter outside Domain and avoid high-cardinality identity/PII metric tags. Durable business audit is distinct from diagnostics: add an append-only audit store inside the same transaction as the business mutation, with actor/action/resource/time and retention/access policy. Do not claim console logs constitute that store.
 
