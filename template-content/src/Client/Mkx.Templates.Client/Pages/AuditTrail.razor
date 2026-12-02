@@ -49,7 +49,7 @@
 
 @if (_selected is not null)
 {
-    <UiModal @key="_selected.Id" Title="جزئیات تغییر" Class="audit-detail-modal" OnClose="CloseDetail">
+    <AuditDetailDrawer @key="_selected.Id" OnClose="CloseDetail">
         <div class="audit-detail-body">
             <div class="audit-detail-heading">
                 <span class="audit-operation @ActionClass(_selected.Action)"><UiIcon Icon="@ActionIcon(_selected.Action)" />@ActionLabel(_selected.Action)</span>
@@ -91,5 +91,5 @@
             }
         </div>
         <footer class="audit-detail-footer"><button type="button" class="ui-button ui-button-outlined ui-color-primary" @ref="_closeButton" @onclick="CloseDetail">بستن</button></footer>
-    </UiModal>
+    </AuditDetailDrawer>
 }

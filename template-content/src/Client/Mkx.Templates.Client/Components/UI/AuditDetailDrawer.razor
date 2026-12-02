@@ -1,0 +1,10 @@
+<div class="audit-drawer">
+    <UiModal Title="جزئیات تغییر" Class="audit-detail-drawer" OnClose="OnClose">
+        @ChildContent
+    </UiModal>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}
