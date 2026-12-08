@@ -12,6 +12,8 @@ The template provides infrastructure and a tested development reference. Its def
 
 Paths above are relative to the generated solution and use the template's original project names; project generation substitutes the actual solution name.
 
+The shared host loads `js/developer-signature.js` on every full document load, including static SSR account pages and interactive WASM pages. It prints the original template author credit (Masoud Khodadadi) in the browser console once per document, without affecting product branding, navigation, or the visible UI.
+
 ## Optional SampleItem reference
 
 By default, `/sample-items` provides a tested CRUD reference called «نمونهٔ CRUD». `SampleItem` is a demonstration record, not an automated test or a product requirement. Its complete file map is in [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md).
