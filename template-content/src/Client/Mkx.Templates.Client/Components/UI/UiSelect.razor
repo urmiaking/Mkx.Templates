@@ -3,15 +3,19 @@
 
 <div class="ui-field ui-select-field">
     <label for="@_id">@Label</label>
-    <select class="ui-custom-select" id="@_id" value="@BindConverter.FormatValue(Value)" @onchange="Changed"
-            disabled="@Disabled" aria-invalid="@(!string.IsNullOrEmpty(_error))"
-            aria-describedby="@(_id + "-error")">
-        @if (ShowPlaceholder)
-        {
-            <option value="">@Placeholder</option>
-        }
-        @ChildContent
-    </select>
+    <div class="ui-select-control">
+        <select @key="Placeholder" class="ui-custom-select" id="@_id" value="@BindConverter.FormatValue(Value)" @onchange="Changed"
+                disabled="@Disabled" aria-invalid="@(!string.IsNullOrEmpty(_error))"
+                aria-describedby="@(_id + "-error")">
+            <button type="button" class="ui-select-trigger"><selectedcontent></selectedcontent></button>
+            @if (ShowPlaceholder)
+            {
+                <option value="">@Placeholder</option>
+            }
+            @ChildContent
+        </select>
+        <span class="ui-select-chevron" aria-hidden="true"><UiIcon Icon="expand" /></span>
+    </div>
     <span class="ui-field-error" id="@(_id + "-error")">@_error</span>
 </div>
 

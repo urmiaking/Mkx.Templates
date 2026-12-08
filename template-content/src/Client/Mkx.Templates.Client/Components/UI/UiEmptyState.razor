@@ -1,0 +1,13 @@
+<section class="ui-empty-state @Class" role="status">
+    <span class="ui-empty-symbol"><UiIcon Icon="@Icon" /></span>
+    <strong>@Title</strong>
+    @if (!string.IsNullOrEmpty(Description)) { <p>@Description</p> }
+    @if (ChildContent is not null) { <div>@ChildContent</div> }
+</section>
+@code {
+    [Parameter] public string Title { get; set; } = "اطلاعاتی یافت نشد";
+    [Parameter] public string? Description { get; set; }
+    [Parameter] public string Icon { get; set; } = "list";
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

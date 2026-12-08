@@ -7,7 +7,7 @@ namespace Mkx.Templates.Client.Components.UI;
 public enum Severity { Info, Success, Warning, Error, Normal }
 public enum Color { Default, Primary, Secondary, Info, Success, Warning, Error, Inherit, Dark }
 public enum Variant { Text, Filled, Outlined }
-public enum InputType { Text, Password, Email, Telephone, Number }
+public enum InputType { Text, Password, Email, Telephone, Number, Search }
 public enum ButtonType { Button, Submit, Reset }
 public enum MaxWidth { Small, Medium, Large, ExtraLarge, False }
 public enum SortDirection { None, Ascending, Descending }

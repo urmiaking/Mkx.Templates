@@ -1,0 +1,225 @@
+@attribute [Route(ClientRoutes.Dev.Components)]
+@inject Microsoft.AspNetCore.Components.WebAssembly.Hosting.IWebAssemblyHostEnvironment Environment
+<PageTitle>Mkx UI · Component Playground</PageTitle>
+@if (Environment.Environment == "Development")
+{
+    <section class="ui-container dev-library">
+        <header class="dev-hero">
+            <div><span class="dev-eyebrow">MKX / UI KIT</span><h1>کتابخانه کامپوننت‌ها</h1><p>نمونه‌های زنده، حالت‌های مختلف و کد آماده استفاده در پروژه‌های جدید.</p></div>
+            <UiBadge Tone="Severity.Info">محیط توسعه</UiBadge>
+        </header>
+        <div class="dev-layout">
+            <aside class="dev-nav" aria-label="فهرست کامپوننت‌ها">
+                @foreach (var item in Sections)
+                {
+                    <button type="button" aria-pressed="@(_section == item.Value ? "true" : "false")" @onclick="() => _section = item.Value">@item.Label</button>
+                }
+            </aside>
+            <div class="dev-content" @key="_section">
+                @if (_section == "forms")
+                {
+                    <ComponentExample Id="select" Title="UiSelect" Description="انتخاب ساده؛ کنترل بومی مرورگر با ظاهر هماهنگ با پالت." Code="@SelectCode">
+                        <div class="dev-grid">
+                            <UiSelect T="string" Label="وضعیت" @bind-Value="_status">
+                                <UiSelectItem T="string" Value="@("active")">فعال</UiSelectItem>
+                                <UiSelectItem T="string" Value="@("inactive")">غیرفعال</UiSelectItem>
+                            </UiSelect>
+                            <UiSelect T="string" Label="غیرفعال" Disabled="true" Value="@("active")"><UiSelectItem T="string" Value="@("active")">فعال</UiSelectItem></UiSelect>
+                        </div>
+                    </ComponentExample>
+                    <ComponentExample Id="searchable-select" Title="UiSearchableSelect / UiMultiSelect" Description="جستجو، انتخاب با کیبورد، گزینه غیرفعال و پاک‌کردن انتخاب. داده‌ها نمونه و محلی هستند." Code="@PickerCode">
+                        <div class="dev-grid">
+                            <UiSearchableSelect T="string" Items="People" Label="انتخاب کاربر" @bind-Value="_person" />
+                            <UiMultiSelect T="string" Items="People" Label="انتخاب اعضا" @bind-Value="_members" />
+                            <UiSearchableSelect T="string" Items="People" Label="خطای اعتبارسنجی" ErrorText="انتخاب کاربر الزامی است." />
+                            <UiSearchableSelect T="string" Items="People" Label="غیرفعال" Disabled="true" Value="@("2")" />
+                        </div>
+                    </ComponentExample>
+                    <ComponentExample Id="switch" Title="UiSwitch / UiCheckBox / UiRadioGroup" Description="انتخاب‌های معنایی بومی با پشتیبانی کیبورد." Code="@SwitchCode">
+                        <div class="dev-grid">
+                            <UiSwitch Label="اعلان‌ها" @bind-Value="_enabled" />
+                            <UiSwitch Label="غیرفعال" Value="true" Disabled="true" />
+                            <UiCheckBox T="bool" @bind-Value="_checked">پذیرش شرایط</UiCheckBox>
+                            <UiRadioGroup T="string" Label="وضعیت" Items="Statuses" @bind-Value="_status" />
+                        </div>
+                    </ComponentExample>
+                    <ComponentExample Id="date" Title="UiPersianDateField" Description="تقویم شمسی با مقدار DateOnly، محدوده انتخاب و انتخاب روز/ماه/سال." Code="@DateCode">
+                        <div class="dev-grid">
+                            <UiPersianDateField Label="تاریخ شروع" @bind-Value="_date" />
+                            <UiPersianDateField Label="از امروز به بعد" Min="DateOnly.FromDateTime(DateTime.Today)" @bind-Value="_futureDate" />
+                            <UiPersianDateField Label="غیرفعال" Value="_date" Disabled="true" />
+                            <div class="dev-value" dir="ltr">@(_date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "null")</div>
+                        </div>
+                    </ComponentExample>
+                    <ComponentExample Id="time-file" Title="UiTimeField / UiFileUpload" Description="زمان تایپ‌شده و انتخاب فایل بدون آپلود خودکار." Code="@TimeFileCode">
+                        <EditForm Model="_form">
+                            <div class="dev-grid">
+                                <UiTimeField Label="ساعت شروع" @bind-Value="_form.Time" />
+                                <UiFileUpload Label="فایل نمونه" Accept=".pdf,.png,.jpg,.jpeg,.webp" Multiple="true" Hint="@_fileHint" OnChange="FileSelected" />
+                            </div>
+                        </EditForm>
+                    </ComponentExample>
+                    <ComponentExample Id="fields" Title="UiTextField / UiSearchField / UiNumberField" Description="ورودی‌های قابل Bind و اعتبارسنجی؛ فیلد عددی با EditForm." Code="@FieldsCode">
+                        <EditForm Model="_form">
+                            <div class="dev-grid">
+                                <UiTextField Label="عنوان" @bind-Value="_form.Name" />
+                                <UiNumberField T="decimal?" Label="مبلغ" @bind-Value="_form.Amount" Min="0" Step="0.01" />
+                                <UiSearchField @bind-Value="_query" />
+                                <UiTextField Label="خطا" Error="true" ErrorText="مقدار واردشده معتبر نیست." />
+                            </div>
+                        </EditForm>
+                    </ComponentExample>
+                }
+                else if (_section == "actions")
+                {
+                    <ComponentExample Id="buttons" Title="UiButton / UiIconButton" Description="حالت‌های اصلی و فرعی، آیکن و غیرفعال." Code="@ButtonCode">
+                        <div class="dev-flex">
+                            <UiButton Variant="Variant.Filled" StartIcon="plus" OnClick="ShowToast">ثبت جدید</UiButton>
+                            <UiButton Variant="Variant.Outlined">ویرایش</UiButton>
+                            <UiButton Variant="Variant.Text" Color="Color.Error">حذف</UiButton>
+                            <UiButton Variant="Variant.Filled" Disabled="true">غیرفعال</UiButton>
+                            <UiIconButton Icon="settings" aria-label="تنظیمات" />
+                        </div>
+                    </ComponentExample>
+                    <ComponentExample Id="choices" Title="UiChoiceCard / UiSegmentedControl" Description="انتخاب کارتی از یارات و فیلترهای کوتاه." Code="@ChoiceCode">
+                        <div class="dev-grid">
+                            <UiChoiceCard @bind-Selected="_choice"><strong>ارسال اعلان</strong><small> دریافت پیام‌های وضعیت</small></UiChoiceCard>
+                            <UiChoiceCard Selected="true" Disabled="true">گزینه غیرفعال</UiChoiceCard>
+                        </div>
+                        <UiSegmentedControl T="string" Items="Statuses" Label="فیلتر" @bind-Value="_status" />
+                    </ComponentExample>
+                    <ComponentExample Id="accordion" Title="UiAccordion / UiModal" Description="باز و بسته شدن بخش‌ها و دیالوگ بومی؛ انتخاب تاریخ و کاربر داخل دیالوگ." Code="@ModalCode">
+                        <UiAccordion Title="جزئیات" Caption="برای مشاهده کلیک کنید"><p>محتوای قابل باز شدن با انیمیشن.</p></UiAccordion>
+                        <UiButton Variant="Variant.Outlined" OnClick="() => _modal = true">باز کردن دیالوگ</UiButton>
+                    </ComponentExample>
+                }
+                else if (_section == "overlays")
+                {
+                    <ComponentExample Id="popover" Title="UiPopover / UiDropdownMenu" Description="محتوای شناور و منوی عملیات با بستن خودکار، بدون تغییر چیدمان." Code="@PopoverCode">
+                        <div class="dev-flex">
+                            <UiPopover Label="نمایش توضیحات"><p>محتوای سفارشی در پنجره شناور.</p></UiPopover>
+                            <UiDropdownMenu T="string" Items="MenuActions" OnSelect="SelectAction" />
+                        </div>
+                    </ComponentExample>
+                    <ComponentExample Id="overlay" Title="UiDrawer / UiBottomSheet" Description="پنل کناری و شیت پایین با سربرگ و فوتر ثابت." Code="@DrawerCode">
+                        <div class="dev-flex">
+                            <UiButton Variant="Variant.Outlined" OnClick="() => _drawer = true">باز کردن پنل کناری</UiButton>
+                            <UiButton Variant="Variant.Outlined" OnClick="() => _sheet = true">باز کردن شیت پایین</UiButton>
+                        </div>
+                    </ComponentExample>
+                    <ComponentExample Id="tabs" Title="UiTabs" Description="تغییر بخش با حفظ کنترل محتوا در صفحه والد." Code="@TabsCode">
+                        <UiTabs T="string" Items="Statuses" @bind-Value="_status"><p>بخش انتخاب‌شده: @_status</p></UiTabs>
+                    </ComponentExample>
+                }
+                else if (_section == "data")
+                {
+                    <ComponentExample Id="filters" Title="UiFilterBar" Description="ترکیب جستجو، فیلتر و عملیات با کنترل وضعیت در صفحه والد." Code="@FilterCode">
+                        <UiFilterBar @bind-Search="_query">
+                            <Filters><UiSelect T="string" Label="وضعیت" @bind-Value="_status"><UiSelectItem T="string" Value="@("active")">فعال</UiSelectItem><UiSelectItem T="string" Value="@("inactive")">غیرفعال</UiSelectItem></UiSelect></Filters>
+                            <Actions><UiButton Variant="Variant.Filled" StartIcon="plus" OnClick="ShowToast">جدید</UiButton></Actions>
+                        </UiFilterBar>
+                    </ComponentExample>
+                    <ComponentExample Id="pagination" Title="UiPagination" Description="صفحه‌بندی مستقل با شمارنده رکورد، اندیس صفرمبنا و کنترل‌های مرزی." Code="@PaginationCode">
+                        <UiPagination @bind-Page="_page" PageCount="12" TotalItems="120" />
+                    </ComponentExample>
+                    <ComponentExample Id="table" Title="UiTable" Description="جدول بومی با الگوی Responsive؛ برای داده سمت سرور از ServerData استفاده کنید." Code="@TableCode">
+                        <UiTable T="UiOption<string>" Items="People">
+                            <HeaderContent><th>نام</th><th>وضعیت</th></HeaderContent>
+                            <RowTemplate Context="item"><td data-label="نام">@item.Label</td><td data-label="وضعیت"><UiBadge Tone="@(item.Disabled ? Severity.Warning : Severity.Success)">@(item.Disabled ? "غیرفعال" : "فعال")</UiBadge></td></RowTemplate>
+                        </UiTable>
+                    </ComponentExample>
+                    <ComponentExample Id="metric" Title="UiMetricCard" Description="کارت شاخص آماری قابل استفاده برای داشبورد، فیلتر یا لینک." Code="@MetricCode">
+                        <div class="dev-grid">
+                            <UiMetricCard Label="کاربران فعال" Value="128" Icon="users" Selected="_choice" OnClick="() => _choice = !_choice" />
+                            <UiMetricCard Label="در انتظار" Value="12" Icon="clock" Tone="amber" />
+                        </div>
+                    </ComponentExample>
+                }
+                else
+                {
+                    <ComponentExample Id="feedback" Title="UiAlert / UiBadge / UiAvatar / UiProgress" Description="وضعیت‌های معنایی، پیشرفت واقعی و آواتار با نقطه بین حروف." Code="@FeedbackCode">
+                        <UiAlert Tone="Severity.Success" Title="عملیات موفق">اطلاعات با موفقیت ذخیره شد.</UiAlert>
+                        <UiAlert Tone="Severity.Warning" Title="نیازمند بررسی">لطفاً اطلاعات را بررسی کنید.</UiAlert>
+                        <div class="dev-flex"><UiAvatar Name="کاربر نمونه" /><UiBadge Tone="Severity.Success">فعال</UiBadge><UiBadge Tone="Severity.Error">ناموفق</UiBadge><UiBadge Tone="Severity.Warning">در انتظار</UiBadge></div>
+                        <UiProgress Label="پیشرفت" Value="65" />
+                    </ComponentExample>
+                    <ComponentExample Id="empty" Title="UiSkeleton / UiEmptyState" Description="حالت بارگذاری و داده خالی با نمایش جداگانه." Code="@EmptyCode">
+                        <UiSkeleton Lines="4" />
+                        <UiEmptyState Title="موردی یافت نشد" Description="از دکمه زیر برای ثبت مورد جدید استفاده کنید."><UiButton Variant="Variant.Filled" StartIcon="plus" OnClick="ShowToast">ثبت مورد جدید</UiButton></UiEmptyState>
+                    </ComponentExample>
+                }
+            </div>
+        </div>
+    </section>
+    @if (_modal)
+    {
+        <UiModal Title="نمونه دیالوگ" OnClose="() => _modal = false">
+            <div class="ui-dialog-content dev-dialog-fields">
+                <UiSearchableSelect T="string" Items="People" Label="کاربر" @bind-Value="_person" />
+                <UiPersianDateField Label="تاریخ" @bind-Value="_date" />
+            </div>
+            <footer class="ui-dialog-actions"><UiButton Variant="Variant.Filled" OnClick="() => _modal = false">بستن</UiButton></footer>
+        </UiModal>
+    }
+    @if (_drawer)
+    {
+        <UiDrawer Title="نمونه پنل کناری" OnClose="() => _drawer = false">
+            <ChildContent><UiAlert Tone="Severity.Info">این پنل دارای بدنه اسکرول‌پذیر است.</UiAlert><UiPersianDateField Label="تاریخ" @bind-Value="_date" /></ChildContent>
+            <Footer><UiButton OnClick="() => _drawer = false">بستن</UiButton></Footer>
+        </UiDrawer>
+    }
+    @if (_sheet)
+    {
+        <UiBottomSheet Title="نمونه شیت پایین" OnClose="() => _sheet = false">
+            <ChildContent><UiSearchableSelect T="string" Items="People" Label="کاربر" @bind-Value="_person" /></ChildContent>
+            <Footer><UiButton Variant="Variant.Filled" OnClick="() => _sheet = false">بستن</UiButton></Footer>
+        </UiBottomSheet>
+    }
+}
+else { <h1>صفحه یافت نشد.</h1> }
+@code {
+    [Inject] private ToastService Toast { get; set; } = default!;
+    private void ShowToast() => Toast.Add("نمونه پیام", Severity.Success);
+    private string _section = "forms", _status = "active", _query = "";
+    private string? _person;
+    private IReadOnlyList<string> _members = ["1"];
+    private bool _enabled = true, _checked, _choice, _modal, _drawer, _sheet;
+    private DateOnly? _date = DateOnly.FromDateTime(DateTime.Today), _futureDate;
+    private int _page;
+    private readonly DemoForm _form = new();
+    private sealed class DemoForm { public string Name { get; set; } = ""; public decimal? Amount { get; set; } = 125000; public TimeOnly? Time { get; set; } = new(9, 0); }
+    private static readonly IReadOnlyList<UiOption<string>> People = [
+        new("1", "علی احمدی", "ali"), new("2", "سارا رضایی", "sara"), new("3", "مریم محمدی"), new("4", "کاربر غیرفعال", Disabled: true), new("5", "محمد کریمی")];
+    private static readonly IReadOnlyList<UiOption<string>> Statuses = [new("all","همه"),new("active","فعال"),new("inactive","غیرفعال")];
+    private static readonly IReadOnlyList<UiOption<string>> Sections = [new("forms","ورودی‌ها و فرم‌ها"),new("actions","تعاملات و عملیات"),new("overlays","پنل‌ها و منوها"),new("data","داده و داشبورد"),new("feedback","نمایش و بازخورد")];
+    private string _fileHint = "فایل تنها انتخاب می‌شود.";
+    private void FileSelected(InputFileChangeEventArgs e) => _fileHint = e.FileCount == 0 ? "فایل تنها انتخاب می‌شود." : e.FileCount == 1 ? e.File.Name : $"{e.FileCount} فایل انتخاب شد.";
+    private void SelectAction(string value) => Toast.Add(value, Severity.Info);
+    private static readonly IReadOnlyList<UiOption<string>> MenuActions = [new("ویرایش","ویرایش"), new("مشاهده","مشاهده"), new("حذف","حذف",Disabled:true)];
+    private const string PopoverCode = """<UiPopover Label="توضیحات"><p>محتوا</p></UiPopover>""";
+    private const string DrawerCode = """<UiDrawer Title="جزئیات" OnClose="() => _drawer = false">محتوا</UiDrawer>""";
+    private const string TabsCode = """<UiTabs T="string" Items="Statuses" @bind-Value="_status">محتوا</UiTabs>""";
+    private const string FilterCode = """<UiFilterBar @bind-Search="_query" />""";
+    private const string TimeFileCode = """<UiTimeField Label="ساعت شروع" @bind-Value="_form.Time" />""";
+    private const string SelectCode = """<UiSelect T="string" Label="وضعیت" @bind-Value="_status"><UiSelectItem T="string" Value="@("active")">فعال</UiSelectItem></UiSelect>""";
+    private const string PickerCode = """
+        <UiSearchableSelect T="string" Items="People" Label="کاربر" @bind-Value="_person" />
+        <UiMultiSelect T="string" Items="People" Label="اعضا" @bind-Value="_members" />
+        """;
+    private const string SwitchCode = """<UiSwitch Label="اعلان‌ها" @bind-Value="_enabled" />""";
+    private const string DateCode = """<UiPersianDateField Label="تاریخ" @bind-Value="_date" />""";
+    private const string FieldsCode = """<UiNumberField T="decimal?" Label="مبلغ" @bind-Value="_form.Amount" Min="0" Step="0.01" />""";
+    private const string ButtonCode = """<UiButton Variant="Variant.Filled" StartIcon="plus" OnClick="ShowToast">ثبت جدید</UiButton>""";
+    private const string ChoiceCode = """<UiChoiceCard @bind-Selected="_choice">ارسال اعلان</UiChoiceCard>""";
+    private const string ModalCode = """<UiAccordion Title="جزئیات">محتوا</UiAccordion>""";
+    private const string PaginationCode = """<UiPagination @bind-Page="_page" PageCount="12" TotalItems="120" />""";
+    private const string TableCode = """
+        <UiTable T="UiOption<string>" Items="People">
+            <HeaderContent><th>نام</th></HeaderContent>
+            <RowTemplate Context="item"><td data-label="نام">@item.Label</td></RowTemplate>
+        </UiTable>
+        """;
+    private const string MetricCode = """<UiMetricCard Label="کاربران فعال" Value="128" Icon="users" />""";
+    private const string FeedbackCode = """<UiBadge Tone="Severity.Success">فعال</UiBadge>""";
+    private const string EmptyCode = """<UiEmptyState Title="موردی یافت نشد" />""";
+}

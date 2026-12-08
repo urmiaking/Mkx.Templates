@@ -27,4 +27,15 @@
 		<ProjectReference Include="..\..\Shared\Mkx.Templates.Shared\Mkx.Templates.Shared.csproj" />
 	</ItemGroup>
 
+    <!-- Development playground is source-only in Release/published products. -->
+    <PropertyGroup Condition="'$(Configuration)' != 'Debug'">
+        <DefaultItemExcludes>$(DefaultItemExcludes);Pages/Dev/**</DefaultItemExcludes>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+        <Content Remove="Pages/Dev/**" />
+        <RazorComponent Remove="Pages/Dev/**" />
+        <Compile Remove="Pages/Dev/**" />
+        <None Remove="Pages/Dev/**" />
+        <ScopedCssInput Remove="Pages/Dev/**" />
+    </ItemGroup>
 </Project>

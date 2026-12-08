@@ -6,6 +6,9 @@ The root enables Vazirmatn's `ss01` OpenType feature so Latin digit code points 
 
 Non-trivial pages use markup/code-behind, `AppComponentBase`, shared routes and policies. Use `TryRequestAsync` with explicit loading, empty, error and retry states. Client visibility never replaces server authorization.
 
+## Reusable UI components
+Read [COMPONENTS.md](COMPONENTS.md) before designing forms, overlays, list controls or dashboards. Reuse first, not reuse only: shared primitives are preferred, but product-specific interaction and branding remain flexible. The development-only playground is available at /dev/components in Debug / Development.
+
 ## Forms
 `UiTextField` renders labeled native inputs/textareas; `UiCheckBox` and `UiSelect` use native controls. `UiSelect` uses the customizable native picker (base-select) where supported, with themed option rows, focus, checked state and native fallback elsewhere; preserve keyboard and form semantics. Interactive `UiForm.ValidateAsync()` collects required, DataAnnotations property and existing FluentValidation field rules. `For` expressions integrate with an enclosing EditContext. Native `EditForm` + `InputText`/`InputCheckbox` serve static SSR account pages and preserve form field names, antiforgery and server form mapping. Do not inject interactive-only services into static SSR pages. Preserve password-manager autocomplete, paste and LTR numeric input modes.
 

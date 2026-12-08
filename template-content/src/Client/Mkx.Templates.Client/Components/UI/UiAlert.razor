@@ -1,0 +1,10 @@
+<div class="ui-inline-alert @Tone.ToString().ToLowerInvariant() @Class" role="@(Tone == Severity.Error ? "alert" : "status")">
+    <UiIcon Icon="@(Tone == Severity.Success ? "check-circle" : Tone is Severity.Error or Severity.Warning ? "warning" : "info")" />
+    <div>@if (!string.IsNullOrWhiteSpace(Title)) { <strong>@Title</strong> } @ChildContent</div>
+</div>
+@code {
+    [Parameter] public Severity Tone { get; set; } = Severity.Info;
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

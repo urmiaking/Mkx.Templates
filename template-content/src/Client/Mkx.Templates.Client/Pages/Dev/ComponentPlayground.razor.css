@@ -1,0 +1,42 @@
+.dev-library{max-width:1260px;margin-inline:auto;min-width:0}
+.dev-hero{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:12px 0 24px}
+.dev-eyebrow{font-size:12px;letter-spacing:.1em;color:var(--ui-link);font-weight:650}
+.dev-hero h1{font-size:clamp(22px,3vw,30px);margin:6px 0;color:var(--ui-heading)}
+.dev-hero p{margin:0;color:var(--ui-text-secondary)}
+.dev-layout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:20px;align-items:start}
+.dev-nav{position:sticky;top:90px;display:grid;gap:6px;background:var(--ui-surface);border:1px solid var(--ui-border);padding:10px;border-radius:14px}
+.dev-nav button{font:inherit;color:var(--ui-text-primary);background:transparent;border:1px solid transparent;border-radius:8px;min-height:44px;padding:8px;text-align:start}
+.dev-nav button[aria-pressed=true]{background:var(--ui-teal-soft);color:var(--ui-link);border-color:var(--ui-border)}
+.dev-content{min-width:0;display:grid;gap:16px}
+.dev-content ::deep .dev-example{min-width:0;background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:14px;overflow:hidden}
+.dev-content ::deep .dev-example header{padding:18px 18px 0}
+.dev-content ::deep .dev-example h2{font-size:15px;letter-spacing:.01em;text-align:start;color:var(--ui-heading);overflow-wrap:anywhere;margin:0 0 6px}
+.dev-content ::deep .dev-example p{font-size:13px;color:var(--ui-text-secondary);margin:0}
+.dev-content ::deep .dev-preview{display:grid;gap:14px;padding:20px 18px;min-width:0}
+.dev-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start;min-width:0}
+.dev-flex{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.dev-value{color:var(--ui-text-secondary);padding:12px}
+.dev-content ::deep .dev-example-code{background:var(--ui-soft);padding:8px 14px 12px;border-top:1px solid var(--ui-border);min-width:0}
+.dev-content ::deep .dev-example-code>div{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--ui-text-secondary)}
+.dev-content ::deep .dev-example-code pre{margin:0;max-width:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ui-text-primary);font-size:12px;text-align:left}
+.dev-dialog-fields{display:grid;gap:12px;padding:16px}
+@media(max-width:1100px){.dev-layout{grid-template-columns:1fr}.dev-nav{position:static;display:flex;overflow-x:auto}.dev-nav button{flex:none}}
+@media(max-width:650px){.dev-grid{grid-template-columns:1fr}.dev-hero{align-items:flex-start}.dev-content ::deep .dev-preview{padding:14px}.dev-content ::deep .dev-example header{padding:14px 14px 0}}
+
+/* Animate the grouped example panel only on section replacement (keyed in Razor). */
+.dev-hero { animation:dev-reveal .36s var(--ui-motion) both; }
+.dev-nav { animation:dev-reveal .40s var(--ui-motion) both; }
+.dev-content ::deep .dev-example { animation:dev-reveal .34s var(--ui-motion) both; }
+.dev-content ::deep .dev-example:nth-child(2) { animation-delay:35ms; }
+.dev-content ::deep .dev-example:nth-child(3) { animation-delay:70ms; }
+.dev-content ::deep .dev-example:nth-child(n+4) { animation-delay:105ms; }
+.dev-nav button { transition:background .2s,border-color .2s,color .2s,transform .18s var(--ui-motion); }
+.dev-nav button:active { transform:scale(.98); }
+.dev-nav button:focus-visible { outline:2px solid var(--ui-secondary);outline-offset:-2px; }
+.dev-nav button:not([aria-pressed=true]):hover { background:var(--ui-soft); }
+@keyframes dev-reveal { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:none} }
+@media(prefers-reduced-motion:reduce) {
+    .dev-hero,.dev-nav,.dev-content ::deep .dev-example { animation:none; }
+    .dev-nav button { transition:none; }
+    .dev-nav button:active { transform:none; }
+}

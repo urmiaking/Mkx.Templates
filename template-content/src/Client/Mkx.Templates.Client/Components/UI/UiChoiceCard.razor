@@ -1,0 +1,12 @@
+<button type="button" class="ui-choice-card @Class" aria-pressed="@(Selected?"true":"false")" disabled="@Disabled" @onclick="ToggleAsync">
+    <span class="ui-choice-copy">@ChildContent</span>
+    <span class="ui-choice-mark" aria-hidden="true">@if(Selected){<UiIcon Icon="check" />}</span>
+</button>
+@code {
+    [Parameter] public bool Selected {get;set;}
+    [Parameter] public bool Disabled {get;set;}
+    [Parameter] public string? Class {get;set;}
+    [Parameter] public RenderFragment? ChildContent {get;set;}
+    [Parameter] public EventCallback<bool> SelectedChanged {get;set;}
+    private Task ToggleAsync()=>Disabled?Task.CompletedTask:SelectedChanged.InvokeAsync(!Selected);
+}

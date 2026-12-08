@@ -1,0 +1,11 @@
+<div class="ui-skeleton-stack @Class" role="status" aria-label="@Label" aria-busy="true">
+    @for (var i = 0; i < Math.Clamp(Lines, 1, 20); i++)
+    {
+        <span class="ui-skeleton-line" aria-hidden="true"></span>
+    }
+</div>
+@code {
+    [Parameter] public int Lines { get; set; } = 3;
+    [Parameter] public string Label { get; set; } = "در حال بارگذاری";
+    [Parameter] public string? Class { get; set; }
+}

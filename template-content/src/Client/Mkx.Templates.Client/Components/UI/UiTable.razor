@@ -13,25 +13,7 @@
         else if (!VisibleItems.Any()) { <div class="ui-empty">@NoRecordsContent</div> }
         @if (ServerData is not null)
         {
-            <div class="ui-pagination">
-                <span class="ui-pagination-summary" aria-live="polite">
-                    @_total.ToString("N0") رکورد · صفحه @(_state.Page + 1) از @PageCount
-                </span>
-                <nav class="ui-page-nav" aria-label="صفحه‌بندی جدول">
-                    <button type="button" class="ui-button ui-page-button" aria-label="صفحه اول" disabled="@(_loading || _state.Page == 0)" @onclick="() => GoAsync(0)">اول</button>
-                    <button type="button" class="ui-button ui-page-button" aria-label="صفحه قبلی" disabled="@(_loading || _state.Page == 0)" @onclick="() => GoAsync(_state.Page - 1)">قبلی</button>
-                    <div class="ui-page-numbers">
-                        @foreach (var page in PageNumbers)
-                        {
-                            <button @key="page" type="button" class="ui-button ui-page-button @(page == _state.Page ? "is-current" : null)"
-                                    aria-current="@(page == _state.Page ? "page" : null)" aria-label="@($"صفحه {page + 1}")"
-                                    disabled="@(_loading || page == _state.Page)" @onclick="() => GoAsync(page)">@(page + 1)</button>
-                        }
-                    </div>
-                    <button type="button" class="ui-button ui-page-button" aria-label="صفحه بعدی" disabled="@(_loading || _state.Page >= PageCount - 1)" @onclick="() => GoAsync(_state.Page + 1)">بعدی</button>
-                    <button type="button" class="ui-button ui-page-button" aria-label="صفحه آخر" disabled="@(_loading || _state.Page >= PageCount - 1)" @onclick="() => GoAsync(PageCount - 1)">آخر</button>
-                </nav>
-            </div>
+            <UiPagination Page="_state.Page" PageChanged="GoAsync" PageCount="PageCount" TotalItems="_total" Disabled="_loading" />
         }
     </section>
 </CascadingValue>
@@ -50,8 +32,6 @@
     private IEnumerable<T> _items = [];
     private int _total;
     private int PageCount => Math.Max(1, (int)Math.Ceiling((double)_total / _state.PageSize));
-    private IEnumerable<int> PageNumbers => Enumerable.Range(
-        Math.Clamp(_state.Page - 2, 0, Math.Max(0, PageCount - 5)), Math.Min(5, PageCount));
     private bool _loading, _disposed;
     private CancellationTokenSource? _request;
     public int CurrentPage => _state.Page;

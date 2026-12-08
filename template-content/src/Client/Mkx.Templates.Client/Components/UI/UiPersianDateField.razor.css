@@ -1,0 +1,29 @@
+.persian-date-field{min-width:0}.persian-date-input{height:44px;min-height:44px;cursor:pointer;box-sizing:border-box}.persian-date-input input{cursor:pointer;min-width:0;flex:1;text-align:start;font:inherit}.persian-date-input button{flex:none;color:var(--ui-secondary);border:0;background:transparent}.persian-calendar{position:fixed;margin:0;inset:auto;padding:10px;border:1px solid var(--ui-border);border-radius:12px;background:var(--ui-surface);color:var(--ui-text-primary);font:inherit;box-sizing:border-box;overflow:auto;box-shadow:0 12px 30px #0002}.persian-calendar-head,.persian-calendar-title,.persian-calendar-foot{display:flex;align-items:center;justify-content:space-between;gap:4px}.persian-calendar-head{padding-bottom:8px}.persian-calendar-title{flex:1;justify-content:center}.calendar-day-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.calendar-period-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.calendar-weekday{text-align:center;color:var(--ui-text-secondary);font-size:12px;padding:4px 0}.calendar-cell{font:inherit;min-height:36px;min-width:0;border:1px solid transparent;border-radius:8px;color:inherit;background:transparent;padding:4px;cursor:pointer}.calendar-cell.today{border-color:var(--ui-secondary)}.calendar-cell.selected{color:var(--ui-secondary);background:var(--ui-teal-soft);border-color:var(--ui-secondary);font-weight:600}.calendar-cell:hover:not(:disabled){background:var(--ui-teal-soft)}.calendar-cell:focus-visible{outline:2px solid var(--ui-secondary);outline-offset:1px}.calendar-cell:disabled{opacity:.32;cursor:not-allowed}.persian-calendar-foot{border-top:1px solid var(--ui-border);margin-top:8px;padding-top:5px}.persian-calendar.ui-picker-visible{animation:calendar-open .15s ease-out}@keyframes calendar-open{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.persian-calendar.ui-picker-visible{animation:none}}
+.persian-date-field .persian-date-input input,
+.persian-date-field .persian-date-input input:focus,
+.persian-date-field .persian-date-input input:focus-visible{border:0;outline:0;box-shadow:none;background:transparent;border-radius:0;min-height:0;height:100%;padding:0 4px;width:100%}
+.persian-date-field .persian-date-input{min-height:44px;height:44px}
+/* Recreate only the keyed view on day/month/year changes, not the popup or its focusable header. */
+.calendar-view-content {
+    min-width:0;
+    transform-origin:center;
+}
+.persian-calendar.ui-picker-visible .calendar-view-content {
+    animation:calendar-view-enter .22s var(--ui-motion) both;
+}
+.calendar-cell {
+    transition:background-color .16s ease,border-color .16s ease,color .16s ease;
+}
+.persian-calendar-title .calendar-cell[aria-pressed=true] {
+    color:var(--ui-link);
+    background:var(--ui-teal-soft);
+    border-color:var(--ui-border);
+}
+@keyframes calendar-view-enter {
+    from { opacity:0; transform:translateY(4px) scale(.975); }
+    to { opacity:1; transform:none; }
+}
+@media(prefers-reduced-motion:reduce) {
+    .persian-calendar.ui-picker-visible .calendar-view-content { animation:none; }
+    .calendar-cell { transition:none; }
+}

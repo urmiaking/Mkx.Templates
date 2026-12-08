@@ -1,0 +1,11 @@
+<div class="ui-progress @Class">
+    <div><label for="@_id">@Label</label>@if (Value is double v) { <span>@($"{Math.Clamp(v, 0, 100):0}%")</span> }</div>
+    @if (Value is double n) { <progress id="@_id" max="100" value="@Math.Clamp(n, 0, 100)"></progress> }
+    else { <progress id="@_id" max="100"></progress> }
+</div>
+@code {
+    private readonly string _id = "progress-" + Guid.NewGuid().ToString("N");
+    [Parameter] public string Label { get; set; } = "پیشرفت";
+    [Parameter] public double? Value { get; set; }
+    [Parameter] public string? Class { get; set; }
+}

@@ -1,0 +1,17 @@
+<UiModal Title="@Title" Class="@($"ui-overlay-frame ui-drawer {(Start ? "ui-drawer-start" : "")} {Class}")"
+         Busy="Busy" ShowClose="ShowClose" CloseOnEscape="CloseOnEscape" CloseOnBackdrop="CloseOnBackdrop" OnClose="OnClose">
+    <div class="ui-overlay-body">@ChildContent</div>
+    @if (Footer is not null) { <footer class="ui-overlay-footer">@Footer</footer> }
+</UiModal>
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public bool Start { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool ShowClose { get; set; } = true;
+    [Parameter] public bool CloseOnEscape { get; set; } = true;
+    [Parameter] public bool CloseOnBackdrop { get; set; } = true;
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Footer { get; set; }
+}

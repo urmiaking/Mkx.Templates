@@ -37,6 +37,11 @@ public static class WebHostingExtensions
             if (!app.Environment.IsDevelopment()) app.UseHsts();
             app.Use(async (context, next) =>
             {
+                if (!app.Environment.IsDevelopment() && context.Request.Path.StartsWithSegments(ClientRoutes.Dev.Components))
+                {
+                    context.Response.StatusCode = StatusCodes.Status404NotFound;
+                    return;
+                }
                 context.Response.Headers.XContentTypeOptions = "nosniff";
                 context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
                 context.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";

@@ -7,6 +7,11 @@ public static class ClientRoutes
         public const string NotFound = "/not-found";
     }
 
+    public static class Dev
+    {
+        public const string Components = "/dev/components";
+    }
+
     public static class Home
     {
         public const string Index = "/";

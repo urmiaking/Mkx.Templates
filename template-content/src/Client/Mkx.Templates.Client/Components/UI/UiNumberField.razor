@@ -1,0 +1,20 @@
+@typeparam T
+<div class="ui-field @Class">
+    <label for="@_id">@Label</label>
+    <InputNumber TValue="T" id="@_id" @attributes="Attributes" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"
+                 disabled="@Disabled" min="@Min" max="@Max" step="@Step" />
+    @if (ValueExpression is not null) { <ValidationMessage For="ValueExpression" /> }
+</div>
+@code {
+    private readonly string _id = "number-" + Guid.NewGuid().ToString("N");
+    [Parameter] public T Value { get; set; } = default!;
+    [Parameter] public EventCallback<T> ValueChanged { get; set; }
+    [Parameter] public Expression<Func<T>>? ValueExpression { get; set; }
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string? Min { get; set; }
+    [Parameter] public string? Max { get; set; }
+    [Parameter] public string Step { get; set; } = "any";
+    [Parameter] public string? Class { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? Attributes { get; set; }
+}

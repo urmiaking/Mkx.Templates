@@ -1,0 +1,43 @@
+@typeparam T
+@implements IDisposable
+<UiOptionPicker T="T" Items="Items" Values="Selected" ValuesChanged="ChangedAsync" Label="@Label" Placeholder="@Placeholder"
+                SearchPlaceholder="@SearchPlaceholder" Disabled="Disabled" Required="Required" Clearable="@(Clearable && default(T) is null)"
+                Class="@Class" ErrorText="@(ErrorText ?? _error)" ItemTemplate="ItemTemplate" ValueTemplate="ValueTemplate" />
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<UiOption<T>> Items { get; set; } = [];
+    [Parameter] public T Value { get; set; } = default!;
+    [Parameter] public EventCallback<T> ValueChanged { get; set; }
+    [Parameter] public Expression<Func<T>>? For { get; set; }
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string Placeholder { get; set; } = "انتخاب کنید";
+    [Parameter] public string SearchPlaceholder { get; set; } = "جستجو...";
+    [Parameter] public bool Required { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool Clearable { get; set; } = true;
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public string? ErrorText { get; set; }
+    [Parameter] public RenderFragment<UiOption<T>>? ItemTemplate { get; set; }
+    [Parameter] public RenderFragment<UiOption<T>>? ValueTemplate { get; set; }
+    [CascadingParameter] private UiForm? Form { get; set; }
+    [CascadingParameter] private EditContext? EditContext { get; set; }
+    private string? _error;
+    private IReadOnlyList<T> Selected => Value is null ? [] : [Value];
+    protected override void OnInitialized() => Form?.Register(ValidateAsync);
+    private async Task ChangedAsync(IReadOnlyList<T> values)
+    {
+        _error = null;
+        await ValueChanged.InvokeAsync(values.Count == 0 ? default! : values[0]);
+        if (For is not null) EditContext?.NotifyFieldChanged(FieldIdentifier.Create(For));
+    }
+    private async Task<bool> ValidateAsync()
+    {
+        _error = Required && !Items.Any(x => EqualityComparer<T>.Default.Equals(x.Value, Value) && !x.Disabled) ? "این فیلد الزامی است." : null;
+        if (For is not null && Form?.Validation is not null && Form.Model is not null)
+        {
+            var errors = string.Join(" ", await Form.Validation(Form.Model, FieldIdentifier.Create(For).FieldName));
+            if (!string.IsNullOrWhiteSpace(errors)) _error = errors;
+        }
+        StateHasChanged(); return string.IsNullOrEmpty(_error);
+    }
+    public void Dispose() => Form?.Unregister(ValidateAsync);
+}

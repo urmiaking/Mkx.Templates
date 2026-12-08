@@ -1,0 +1,185 @@
+@using System.Globalization
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div class="ui-field persian-date-field" @ref="_anchor" @onkeydown:stopPropagation="_open" @onkeydown="Keys">
+    <label for="@_id">@Label @if(Required){<span aria-hidden="true">*</span>}</label>
+    <div class="ui-picker-field persian-date-input" data-picker-trigger @onclick="Open">
+        <input id="@_id" @ref="_input" type="text" readonly disabled="@Disabled" value="@Formatted" placeholder="@Placeholder"
+               aria-haspopup="dialog" aria-expanded="@(_open?"true":"false")" aria-controls="@(_id+"-calendar")"
+               aria-required="@Required" aria-invalid="@(!string.IsNullOrEmpty(DisplayedError))" aria-describedby="@(_id+"-error")" />
+        <button type="button" class="ui-icon-button" disabled="@Disabled" aria-label="تقویم شمسی" @onclick="Toggle" @onclick:stopPropagation="true"><UiIcon Icon="calendar" /></button>
+    </div>
+    <div class="ui-picker-panel persian-calendar" data-picker-panel popover="manual" hidden="@(!_open)" @ref="_popover" id="@(_id+"-calendar")" role="dialog" aria-label="انتخاب تاریخ شمسی" dir="rtl">
+        <div class="persian-calendar-head">
+            <button type="button" class="ui-icon-button" disabled="@(!CanMove(-1))" aria-label="قبلی" @onclick="()=>Move(-1)"><UiIcon Icon="previous" /></button>
+            <div class="persian-calendar-title">
+                <button type="button" class="calendar-cell" aria-pressed="@(_view==View.Months?"true":"false")" @onclick="()=>_view=_view==View.Months?View.Days:View.Months">@Months[_month-1]</button>
+                <button type="button" class="calendar-cell" aria-pressed="@(_view==View.Years?"true":"false")" @onclick="Years">@(_view==View.Years?$"{_yearPage}–{Math.Min(_yearPage+11,1600)}":_year.ToString(CultureInfo.InvariantCulture))</button>
+            </div>
+            <button type="button" class="ui-icon-button" disabled="@(!CanMove(1))" aria-label="بعدی" @onclick="()=>Move(1)"><UiIcon Icon="next" /></button>
+        </div>
+        <div class="calendar-view-content" @key="_view" data-calendar-view="@_view.ToString().ToLowerInvariant()">
+            @if(_view==View.Years)
+            {
+                <div class="calendar-period-grid">
+                    @for(var y=_yearPage;y<Math.Min(_yearPage+12,1601);y++)
+                    {
+                        var year=y;
+                        <button type="button" class="calendar-cell @(year==_year?"selected":"")" disabled="@(!YearAllowed(year))" @onclick="()=>SelectYear(year)">@year</button>
+                    }
+                </div>
+            }
+            else if(_view==View.Months)
+            {
+                <div class="calendar-period-grid">
+                    @for(var m=1;m<=12;m++)
+                    {
+                        var month=m;
+                        <button type="button" class="calendar-cell @(month==_month?"selected":"")" disabled="@(!MonthAllowed(_year,month))" @onclick="()=>SelectMonth(month)">@Months[month-1]</button>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="calendar-day-grid">
+                    @foreach(var day in WeekDays){<span class="calendar-weekday">@day</span>}
+                    @for(var i=0;i<LeadingDays;i++){<span></span>}
+                    @for(var d=1;d<=Calendar.GetDaysInMonth(_year,_month);d++)
+                    {
+                        var date=MakeDate(_year,_month,d);
+                        <button type="button" class="calendar-cell @(date==Selected?"selected":"") @(date==Today?"today":"")"
+                                disabled="@(!Allowed(date))" aria-pressed="@(date==Selected?"true":"false")" aria-label="@Format(date)" @onclick="()=>ChooseAsync(date)">@d</button>
+                    }
+                </div>
+            }
+        </div>
+        <div class="persian-calendar-foot">
+            <UiButton Variant="Variant.Text" Disabled="@(!Allowed(Today))" OnClick="()=>ChooseAsync(Today)">امروز</UiButton>
+            @if(!Required){<UiButton Variant="Variant.Text" OnClick="()=>ChooseAsync(null)">پاک کردن</UiButton>}
+            <UiButton Variant="Variant.Text" OnClick="Close">بستن</UiButton>
+        </div>
+    </div>
+    <span id="@(_id+"-error")" class="ui-field-error">@DisplayedError</span>
+</div>
+
+@code {
+    // Adapted from Embassy's UiPersianDateField: PersianCalendar and day/month/year views.
+    // Unlike the birth-date field, future dates are supported and bounds are configurable.
+    [Parameter] public string Label{get;set;}="تاریخ (شمسی)";
+    [Parameter] public string Placeholder{get;set;}="انتخاب تاریخ";
+    [Parameter] public DateOnly? Value{get;set;}
+    [Parameter] public EventCallback<DateOnly?> ValueChanged{get;set;}
+    [Parameter] public bool Required{get;set;}
+    [Parameter] public bool Disabled{get;set;}
+    [Parameter] public DateOnly? Min{get;set;}
+    [Parameter] public DateOnly? Max{get;set;}
+    [Parameter] public Expression<Func<DateOnly?>>? For { get; set; }
+    [Parameter] public string? ErrorText { get; set; }
+    [CascadingParameter] private UiForm? Form { get; set; }
+    [CascadingParameter] private EditContext? EditContext { get; set; }
+    private string? _error;
+    private string? DisplayedError => ErrorText ?? _error;
+    protected override void OnInitialized() => Form?.Register(ValidateAsync);
+    private async Task<bool> ValidateAsync()
+    {
+        _error = Required && Value is null ? "این فیلد الزامی است." :
+            Value is {} date && !Allowed(date) ? "تاریخ خارج از محدوده مجاز است." : null;
+        if (For is not null && Form?.Validation is not null && Form.Model is not null)
+        {
+            var errors = string.Join(" ", await Form.Validation(Form.Model, FieldIdentifier.Create(For).FieldName));
+            if (!string.IsNullOrWhiteSpace(errors)) _error = errors;
+        }
+        StateHasChanged();
+        return string.IsNullOrEmpty(_error);
+    }
+    private static readonly PersianCalendar Calendar=new();
+    private static readonly string[] Months=["فروردین","اردیبهشت","خرداد","تیر","مرداد","شهریور","مهر","آبان","آذر","دی","بهمن","اسفند"];
+    private static readonly string[] WeekDays=["ش","ی","د","س","چ","پ","ج"];
+    private enum View{Days,Months,Years}
+    private View _view;
+    private int _year=1405,_month=1,_yearPage=1405;
+    private bool _open,_disposed,_restoreFocus;
+    private readonly string _id="pdate-"+Guid.NewGuid().ToString("N");
+    private ElementReference _anchor,_popover,_input;
+    private IJSObjectReference? _module,_binding;
+    private DotNetObjectReference<UiPersianDateField>? _self;
+    private DateOnly Today=>DateOnly.FromDateTime(DateTime.Today);
+    private DateOnly? Selected=>Value;
+    private string Formatted=>Value is {} value?Format(value):"";
+    private static string Format(DateOnly date) { var dt=date.ToDateTime(TimeOnly.MinValue); return FormattableString.Invariant($"{Calendar.GetYear(dt):0000}/{Calendar.GetMonth(dt):00}/{Calendar.GetDayOfMonth(dt):00}"); }
+    private static DateOnly MakeDate(int year,int month,int day)=>DateOnly.FromDateTime(Calendar.ToDateTime(year,month,day,0,0,0,0));
+    private bool Allowed(DateOnly date)=>date>=MakeDate(1300,1,1)&&date<=MakeDate(1600,12,Calendar.GetDaysInMonth(1600,12))&&(Min is null||date>=Min.Value)&&(Max is null||date<=Max.Value);
+    private bool MonthAllowed(int y,int m)=>y is >=1300 and <=1600&&
+        (Min is null||MakeDate(y,m,Calendar.GetDaysInMonth(y,m))>=Min.Value)&&(Max is null||MakeDate(y,m,1)<=Max.Value);
+    private bool YearAllowed(int y)=>y is >=1300 and <=1600&&Enumerable.Range(1,12).Any(m=>MonthAllowed(y,m));
+    private int LeadingDays=>((int)MakeDate(_year,_month,1).DayOfWeek+1)%7;
+    protected override void OnParametersSet(){if(Disabled){_open=false;_restoreFocus=false;}}
+    private void Open()
+    {
+        if(Disabled||_open||(Min is {} minBound&&Max is {} maxBound&&minBound>maxBound))return;
+        var date=Selected??Today;
+        if(Min is {} min&&date<min)date=min;
+        if(Max is {} max&&date>max)date=max;
+        var dt=date.ToDateTime(TimeOnly.MinValue);
+        _year=Math.Clamp(Calendar.GetYear(dt),1300,1600);_month=Calendar.GetMonth(dt);
+        _view=View.Days;_open=true;
+    }
+    private void Close(){_open=false;_restoreFocus=true;}
+    private void Toggle(){if(_open)Close();else Open();}
+    private void Years(){_yearPage=1300+((_year-1300)/12)*12;_view=_view==View.Years?View.Days:View.Years;}
+    private void SelectYear(int year){if(YearAllowed(year)){_year=year;_view=View.Months;}}
+    private void SelectMonth(int month){if(MonthAllowed(_year,month)){_month=month;_view=View.Days;}}
+    private (int Year,int Month) ShiftMonth(int delta)
+    {var index=_year*12+_month-1+delta;return(index/12,index%12+1);}
+    private bool CanMove(int delta)=>_view switch
+    {
+        View.Years=>Enumerable.Range(_yearPage+delta*12,12).Any(YearAllowed),
+        View.Months=>YearAllowed(_year+delta),
+        _=>ShiftMonth(delta) is var target&&MonthAllowed(target.Year,target.Month)
+    };
+    private void Move(int delta)
+    {
+        if(!CanMove(delta))return;
+        if(_view==View.Years)_yearPage+=12*delta;
+        else if(_view==View.Months)_year+=delta;
+        else (_year,_month)=ShiftMonth(delta);
+    }
+    private async Task ChooseAsync(DateOnly? date)
+    {
+        if(Disabled||date is {} d&&!Allowed(d)||date is null&&Required)return;
+        Close(); _error = null; await ValueChanged.InvokeAsync(date);
+        if (For is not null) EditContext?.NotifyFieldChanged(FieldIdentifier.Create(For));
+    }
+    private void Keys(KeyboardEventArgs args){if(args.Key=="Escape"&&_open)Close();else if(!_open&&args.Key is "Enter" or "ArrowDown" or " ")Open();}
+    [JSInvokable] public Task DismissPickerAsync(bool restoreFocus)=>InvokeAsync(()=>{Close();_restoreFocus=restoreFocus;StateHasChanged();});
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if(_disposed)return;
+        try
+        {
+            if(firstRender)
+            {
+                _module=await JS.InvokeAsync<IJSObjectReference>("import","./js/ui-picker.js");
+                if(_disposed){await _module.DisposeAsync();return;}
+                _self=DotNetObjectReference.Create(this);
+                _binding=await _module.InvokeAsync<IJSObjectReference>("bind",_anchor,_popover,_self,new{minWidth=320,maxHeight=420,calendar=true});
+            }
+            if(_binding is not null)await _binding.InvokeVoidAsync("sync",_open,null);
+            if(!_open&&_restoreFocus){_restoreFocus=false;if(!Disabled)await _input.FocusAsync();}
+        }
+        catch(JSDisconnectedException){}
+    }
+    public async ValueTask DisposeAsync()
+    {
+        Form?.Unregister(ValidateAsync);
+        _disposed=true;
+        try
+        {
+            if(_binding is not null){await _binding.InvokeVoidAsync("dispose");await _binding.DisposeAsync();}
+            if(_module is not null)await _module.DisposeAsync();
+        }
+        catch(JSDisconnectedException){}
+        finally{_self?.Dispose();}
+    }
+}

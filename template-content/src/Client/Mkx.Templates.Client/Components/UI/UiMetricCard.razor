@@ -1,0 +1,26 @@
+@if (!string.IsNullOrWhiteSpace(Href))
+{
+    <a class="@Classes" href="@Href">
+        <span class="dashboard-metric-icon"><UiIcon Icon="@Icon" /></span>
+        <span class="dashboard-metric-copy"><span>@Label</span><strong>@Value</strong></span>
+        <UiIcon Icon="next" />
+    </a>
+}
+else
+{
+    <button type="button" class="@Classes" aria-pressed="@Selected.ToString().ToLowerInvariant()" @onclick="OnClick">
+        <span class="dashboard-metric-icon"><UiIcon Icon="@Icon" /></span>
+        <span class="dashboard-metric-copy"><span>@Label</span><strong>@Value</strong></span>
+        <UiIcon Icon="@(Selected ? "check" : "next")" />
+    </button>
+}
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string Value { get; set; } = "—";
+    [Parameter] public string Icon { get; set; } = "list";
+    [Parameter] public string Tone { get; set; } = "neutral";
+    [Parameter] public string? Href { get; set; }
+    [Parameter] public bool Selected { get; set; }
+    [Parameter] public EventCallback<MouseEventArgs> OnClick { get; set; }
+    private string Classes => $"dashboard-metric {Tone}{(Selected ? " selected" : "")}";
+}

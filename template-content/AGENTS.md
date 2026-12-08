@@ -29,6 +29,7 @@ Before creating an abstraction, service, component, route, policy, DTO, helper, 
 | [AUTHENTICATION.md](docs/ai/AUTHENTICATION.md) | Authentication, SSR/WASM boundary and authorization |
 | [DATABASE.md](docs/ai/DATABASE.md) | EF Core, repositories, specs, migrations and seeders |
 | [UI_GUIDE.md](docs/ai/UI_GUIDE.md) | Native Blazor UX, responsive behavior, forms and styling |
+| [COMPONENTS.md](docs/ai/COMPONENTS.md) | Reusable Mkx UI component catalog, typed bindings and playground |
 | [DOMAIN_KNOWLEDGE.md](docs/ai/DOMAIN_KNOWLEDGE.md) | Business glossary/invariants/workflows |
 | [VERIFICATION.md](docs/ai/VERIFICATION.md) | Definition of done |
 | [TOOLS.md](docs/ai/TOOLS.md) | Build/test/EF CLI commands |

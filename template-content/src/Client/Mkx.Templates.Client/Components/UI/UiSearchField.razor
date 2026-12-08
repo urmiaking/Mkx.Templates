@@ -1,0 +1,13 @@
+<div class="ui-search-field @Class">
+    <UiTextField Label="@Label" Placeholder="@Placeholder" Value="Value" ValueChanged="ValueChanged" Disabled="Disabled"
+                 DebounceInterval="DebounceInterval" Class="ui-search-input" LeadingIcon="search" InputType="InputType.Search" />
+</div>
+@code {
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public string Label { get; set; } = "جستجو";
+    [Parameter] public string Placeholder { get; set; } = "جستجو...";
+    [Parameter] public int DebounceInterval { get; set; } = 300;
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string? Class { get; set; }
+}

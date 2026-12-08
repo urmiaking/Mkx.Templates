@@ -1,0 +1,28 @@
+@typeparam T
+<UiPopover @ref="_popover" Label="@Label" Disabled="Disabled" Class="@Class">
+    <TriggerContent><UiIcon Icon="@Icon" /> @Label</TriggerContent>
+    <ChildContent>
+        <div class="ui-dropdown-actions">
+            @foreach (var option in Items)
+            {
+                <button @key="option.Value" type="button" class="ui-picker-option" disabled="@option.Disabled"
+                        @onclick="() => ChooseAsync(option)">@option.Label</button>
+            }
+        </div>
+    </ChildContent>
+</UiPopover>
+@code {
+    [Parameter] public string Label { get; set; } = "عملیات";
+    [Parameter] public string Icon { get; set; } = "expand";
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<UiOption<T>> Items { get; set; } = [];
+    [Parameter] public EventCallback<T> OnSelect { get; set; }
+    private UiPopover? _popover;
+    private async Task ChooseAsync(UiOption<T> option)
+    {
+        if (Disabled || option.Disabled) return;
+        if (_popover is not null) await _popover.CloseAsync();
+        await OnSelect.InvokeAsync(option.Value);
+    }
+}

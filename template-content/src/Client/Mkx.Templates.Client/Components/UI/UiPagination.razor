@@ -1,0 +1,29 @@
+<div class="ui-pagination @Class">
+    <span class="ui-pagination-summary" aria-live="polite">@if (TotalItems is int count) { @($"{count:N0} رکورد · ") }صفحه @(Current + 1) از @Pages</span>
+    <nav class="ui-page-nav" aria-label="صفحه‌بندی">
+        <button type="button" class="ui-button ui-page-button" aria-label="صفحه اول" disabled="@(Disabled || Current == 0)" @onclick="() => GoAsync(0)">اول</button>
+        <button type="button" class="ui-button ui-page-button" aria-label="صفحه قبلی" disabled="@(Disabled || Current == 0)" @onclick="() => GoAsync(Current - 1)">قبلی</button>
+        <div class="ui-page-numbers">
+            @foreach (var page in PageNumbers)
+            {
+                <button @key="page" type="button" class="ui-button ui-page-button @(page == Current ? "is-current" : null)"
+                        aria-current="@(page == Current ? "page" : null)" aria-label="@($"صفحه {page + 1}")"
+                        disabled="@(Disabled || page == Current)" @onclick="() => GoAsync(page)">@(page + 1)</button>
+            }
+        </div>
+        <button type="button" class="ui-button ui-page-button" aria-label="صفحه بعدی" disabled="@(Disabled || Current >= Pages - 1)" @onclick="() => GoAsync(Current + 1)">بعدی</button>
+        <button type="button" class="ui-button ui-page-button" aria-label="صفحه آخر" disabled="@(Disabled || Current >= Pages - 1)" @onclick="() => GoAsync(Pages - 1)">آخر</button>
+    </nav>
+</div>
+@code {
+    [Parameter] public int Page { get; set; }
+    [Parameter] public EventCallback<int> PageChanged { get; set; }
+    [Parameter] public int PageCount { get; set; } = 1;
+    [Parameter] public int? TotalItems { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string? Class { get; set; }
+    private int Pages => Math.Max(1, PageCount);
+    private int Current => Math.Clamp(Page, 0, Pages - 1);
+    private IEnumerable<int> PageNumbers => Enumerable.Range(Math.Clamp(Current - 2, 0, Math.Max(0, Pages - 5)), Math.Min(5, Pages));
+    private Task GoAsync(int page) => Disabled ? Task.CompletedTask : PageChanged.InvokeAsync(Math.Clamp(page, 0, Pages - 1));
+}

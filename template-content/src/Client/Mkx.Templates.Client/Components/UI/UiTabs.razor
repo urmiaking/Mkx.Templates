@@ -1,0 +1,22 @@
+@typeparam T
+<div class="ui-tabs @Class">
+    <div class="ui-tabs-list" role="group" aria-label="@Label">
+        @foreach (var option in Items)
+        {
+            <button @key="option.Value" type="button" aria-pressed="@(EqualityComparer<T>.Default.Equals(Value, option.Value) ? "true" : "false")"
+                    disabled="@(Disabled || option.Disabled)" @onclick="() => ValueChanged.InvokeAsync(option.Value)">
+                @option.Label
+            </button>
+        }
+    </div>
+    <div class="ui-tabs-content">@ChildContent</div>
+</div>
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<UiOption<T>> Items { get; set; } = [];
+    [Parameter] public T Value { get; set; } = default!;
+    [Parameter] public EventCallback<T> ValueChanged { get; set; }
+    [Parameter] public string Label { get; set; } = "بخش‌ها";
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

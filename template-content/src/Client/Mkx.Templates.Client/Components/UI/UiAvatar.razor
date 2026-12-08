@@ -1,0 +1,15 @@
+<span class="ui-avatar @Class" style="@($"--avatar-size:{Math.Clamp(Size,24,96)}px")" role="img" aria-label="@Name">
+    @if (!string.IsNullOrWhiteSpace(Src) && !_failed) { <img src="@Src" alt="" @onerror="() => _failed = true" /> }
+    else if (!string.IsNullOrWhiteSpace(Initial)) { @Initial }
+    else { <UiIcon Icon="user" /> }
+</span>
+@code {
+    [Parameter] public string Name { get; set; } = "کاربر";
+    [Parameter] public string? Src { get; set; }
+    [Parameter] public int Size { get; set; } = 40;
+    [Parameter] public string? Class { get; set; }
+    private bool _failed;
+    private string? _lastSrc;
+    private string Initial => string.Join(".", Name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x => StringInfo.GetNextTextElement(x)));
+    protected override void OnParametersSet() { if (_lastSrc != Src) { _lastSrc = Src; _failed = false; } }
+}

@@ -1,0 +1,22 @@
+@inject IJSRuntime JS
+<section class="dev-example" id="@Id">
+    <header><div><h2 dir="ltr">@Title</h2><p>@Description</p></div></header>
+    <div class="dev-preview">@ChildContent</div>
+    <div class="dev-example-code">
+        <div><span>نمونه استفاده</span><UiButton StartIcon="copy" OnClick="CopyAsync">@(_copyStatus ?? "کپی کد")</UiButton></div>
+        <pre dir="ltr"><code>@Code</code></pre>
+    </div>
+</section>
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string Description { get; set; } = "";
+    [Parameter] public string Code { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    private string? _copyStatus;
+    private async Task CopyAsync()
+    {
+        try { await JS.InvokeVoidAsync("navigator.clipboard.writeText", Code); _copyStatus = "کپی شد"; }
+        catch (JSException) { _copyStatus = "متن را انتخاب و کپی کنید"; }
+    }
+}

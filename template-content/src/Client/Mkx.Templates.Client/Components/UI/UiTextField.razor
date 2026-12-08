@@ -5,6 +5,13 @@
     {
         <textarea @attributes="Attributes" id="@_id" rows="@Lines" value="@Value" placeholder="@Placeholder" maxlength="@MaxLength" required="@Required" disabled="@Disabled" aria-invalid="@HasError" aria-describedby="@(_id + "-error")" @oninput="ChangedAsync"></textarea>
     }
+    else if (!string.IsNullOrEmpty(LeadingIcon))
+    {
+        <span class="ui-input-with-icon">
+            <UiIcon Icon="@LeadingIcon" />
+            <input @attributes="Attributes" id="@_id" type="@NativeType" value="@Value" placeholder="@Placeholder" maxlength="@MaxLength" required="@Required" disabled="@Disabled" aria-invalid="@HasError" aria-describedby="@(_id + "-error")" @oninput="ChangedAsync" />
+        </span>
+    }
     else
     {
         <input @attributes="Attributes" id="@_id" type="@NativeType" value="@Value" placeholder="@Placeholder" maxlength="@MaxLength" required="@Required" disabled="@Disabled" aria-invalid="@HasError" aria-describedby="@(_id + "-error")" @oninput="ChangedAsync" />
@@ -22,6 +29,7 @@
     [Parameter] public Expression<Func<string?>>? For { get; set; }
     [Parameter] public string? Label { get; set; }
     [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public string? LeadingIcon { get; set; }
     [Parameter] public string? Class { get; set; }
     [Parameter] public string? Style { get; set; }
     [Parameter] public bool Required { get; set; }

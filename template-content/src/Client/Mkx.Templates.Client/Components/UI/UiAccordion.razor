@@ -1,0 +1,22 @@
+<section class="ui-accordion">
+    <h3><button type="button" aria-controls="@_id" aria-expanded="@(_expanded ? "true" : "false")" @onclick="Toggle">
+        <span class="ui-accordion-symbol"><UiIcon Icon="@Icon" /></span>
+        <span class="ui-accordion-title">@Title</span>
+        @if (!string.IsNullOrWhiteSpace(Caption)) { <small>@Caption</small> }
+        <span class="ui-accordion-chevron"><UiIcon Icon="expand" /></span>
+    </button></h3>
+    <div id="@_id" class="ui-accordion-content @(_expanded ? "is-expanded" : null)" inert="@(!_expanded)" aria-hidden="@(_expanded ? "false" : "true")">
+        <div class="ui-accordion-inner">
+            @if (_opened) { <div class="ui-accordion-body">@ChildContent</div> }
+        </div>
+    </div>
+</section>
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string Icon { get; set; } = "list";
+    [Parameter] public string? Caption { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    private readonly string _id = $"accordion-{Guid.NewGuid():N}";
+    private bool _expanded, _opened;
+    private void Toggle() { _expanded = !_expanded; _opened |= _expanded; }
+}
