@@ -70,6 +70,8 @@ public static class DependencyInjection
             services.AddSingleton<IApplicationPolicyProvider, AppPolicyProvider>();
             services.AddAuthorizationCore();
             services.AddCascadingAuthenticationState();
+            services.AddScoped<ConnectivityService>();
+            services.AddScoped<IConnectivityService>(sp => sp.GetRequiredService<ConnectivityService>());
             services.AddScoped<PersistentAuthenticationStateProvider>();
             services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredService<PersistentAuthenticationStateProvider>());
 

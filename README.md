@@ -1,6 +1,6 @@
 # Mkx.Templates.Blazor
 
-A .NET 11 Blazor solution template with Persian RTL native Blazor UI, SQL Server, Identity and a tested agent-oriented development path. Application source and durable instructions live in `template-content/`.
+A .NET 11 Blazor solution template with Persian RTL native Blazor UI, SQL Server, Identity, online-first offline-readable PWA infrastructure and a tested agent-oriented development path. Application source and durable instructions live in `template-content/`.
 
 ## Validate the application and package
 
@@ -31,7 +31,7 @@ The tested `SampleItem` CRUD reference is included by default. For a product wit
 dotnet new mkx-blazor -n MyCompany.MyProject -o MyCompany.MyProject --IncludeSample false
 ```
 
-Both variants retain the test project and shared infrastructure. Agents setting up a new product must replace the default application icons and branding; see the generated `docs/ai/PROJECT_SETUP.md`.
+Both variants retain the test project and shared offline PWA infrastructure, including the full WASM app shell, explicit GET caching, connection status and update progress. Read the generated docs/ai/OFFLINE.md for Agent guidance and product-specific cache policy. Agents setting up a new product must replace the default application icons and branding; see the generated `docs/ai/PROJECT_SETUP.md`.
 
 `-o` explicitly selects the output directory. The generated solution has six numbered folders: Server, Client, Shared, Core, Sdk and Tests (13 projects). It includes its own README, agent guide, package versions, EF tool manifest and optional local SQL compose configuration. Follow the generated README to configure database and first administrator secrets; no fixed administrator credentials ship with the template.
 

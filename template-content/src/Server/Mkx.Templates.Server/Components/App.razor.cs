@@ -24,4 +24,13 @@ public partial class App
         InteractiveAutoRenderMode { Prerender: false } => true,
         _ => false
     };
+
+    // Use the same URL builder as the real page. No requests to removed sample
+    // endpoints when the project is generated without the reference feature.
+    private static string OfflineSamplePrefetch =>
+#if (IncludeSample)
+        ApiUrls.SampleItems.List(new(0, 25, SortDirection: Mkx.Templates.Sdk.Server.Shared.Enums.SortDirection.Ascending));
+#else
+        "";
+#endif
 }

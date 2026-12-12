@@ -1,6 +1,9 @@
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Components.Authorization
-<a class="workspace-avatar @Class" href="@Href" aria-label="@AccessibleName" title="@DisplayName">@Initials</a>
+@using Mkx.Templates.Client.Services
+@implements IDisposable
+@inject IServiceProvider Services
+<a class="workspace-avatar @Class" href="@Href" aria-label="@AccessibleName" title="@DisplayName">@Initials@if (_authenticated){<span class="workspace-avatar-connection" role="img" aria-label="@ConnectionLabel" title="@ConnectionLabel"></span>}</a>
 @if (ShowDetails)
 {
     <div class="workspace-profile-copy"><strong>@DisplayName</strong><small>@UserName</small></div>
@@ -9,6 +12,23 @@
     [Parameter] public bool ShowDetails { get; set; }
     [Parameter] public string? Class { get; set; }
     private bool _authenticated;
+    private IConnectivityService? _connectivity;
+    private string ConnectionLabel => _connectivity?.State switch
+    {
+        ConnectivityState.Online => "متصل به سرور",
+        ConnectivityState.Offline => "آفلاین",
+        _ => "وضعیت اتصال نامشخص"
+    };
+    protected override void OnInitialized()
+    {
+        _connectivity = Services.GetService(typeof(IConnectivityService)) as IConnectivityService;
+        if (_connectivity is not null) _connectivity.ConnectivityChanged += ConnectionChanged;
+    }
+    private void ConnectionChanged() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose()
+    {
+        if (_connectivity is not null) _connectivity.ConnectivityChanged -= ConnectionChanged;
+    }
     private string DisplayName = "کاربر مهمان";
     private string UserName = "برای ادامه وارد شوید";
     private string Initials = "م";

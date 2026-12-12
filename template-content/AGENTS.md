@@ -33,6 +33,7 @@ Before creating an abstraction, service, component, route, policy, DTO, helper, 
 | [DOMAIN_KNOWLEDGE.md](docs/ai/DOMAIN_KNOWLEDGE.md) | Business glossary/invariants/workflows |
 | [VERIFICATION.md](docs/ai/VERIFICATION.md) | Definition of done |
 | [TOOLS.md](docs/ai/TOOLS.md) | Build/test/EF CLI commands |
+| [OFFLINE.md](docs/ai/OFFLINE.md) | Offline PWA: explicit GET policies, adapter, invalidation, identity, startup and acceptance |
 | [PUSH_NOTIFICATIONS.md](docs/ai/PUSH_NOTIFICATIONS.md) | Web Push setup, VAPID keys, browser subscriptions, server sending and privacy |
 | [AUDIT_TRAIL.md](docs/ai/AUDIT_TRAIL.md) | Audit history, opt-in capture, security and UI |
 | [OPERATIONS.md](docs/ai/OPERATIONS.md) | Defaults, deployment and optional providers |
@@ -80,6 +81,9 @@ When creating a new product from this template, replace its default application 
 
 ## Authorization
 Policy-based authorization is preferred for capabilities. Adding a policy normally requires an `AppPolicies` constant, registration in `AppPolicyProvider`, server enforcement, and appropriate client behavior. Client hiding alone is never security.
+
+## Offline PWA
+Read [OFFLINE.md](docs/ai/OFFLINE.md) before adding cacheable reads, changing startup/authentication, or changing the Service Worker. Preserve the real workspace, network-first reads, explicit endpoint opt-in, scope and invalidation. Never fabricate offline write success or cache credentials.
 
 ## Verification
 A task is not complete merely because code was written. Follow [VERIFICATION.md](docs/ai/VERIFICATION.md).

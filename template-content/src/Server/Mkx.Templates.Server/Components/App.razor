@@ -2,7 +2,14 @@
 @inject IConfiguration Configuration
 
 <!DOCTYPE html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl"
+      data-mkx-offline-mode="@(Configuration["Features:Offline:Mode"] ?? "ReadOnly")"
+      data-mkx-offline-schema="@typeof(Mkx.Templates.Server.Components.App).Assembly.ManifestModule.ModuleVersionId"
+      data-mkx-offline-max-age="@(Configuration.GetValue<int?>("Features:Offline:MaxAgeHours") ?? 24)"
+      data-mkx-offline-max-mb="@(Configuration.GetValue<int?>("Features:Offline:MaxCacheSizeMB") ?? 50)"
+      data-mkx-offline-health-seconds="@(Configuration.GetValue<int?>("Features:Offline:HealthCheckIntervalSeconds") ?? 15)"
+      data-mkx-offline-claim-prefix="@(nameof(Mkx.Templates) + "-")"
+      data-mkx-offline-sample-prefetch="@OfflineSamplePrefetch">
 
 <head>
     <meta charset="utf-8" />
@@ -48,11 +55,14 @@
     <Routes @rendermode="RenderModeForPage" />
     <ReconnectModal />
 
-    <script src="@Assets["_framework/blazor.web.js"]"></script>
-    @if (!Env.IsDevelopment() && Configuration.GetValue<bool>("Features:Pwa"))
+    @if ((!Env.IsDevelopment() || Configuration.GetValue<bool>("Features:PwaInDevelopment")) && Configuration.GetValue<bool>("Features:Pwa"))
     {
         <script src="@Assets["js/pwa-helper.js"]"></script>
+        <script src="@Assets["js/offline-config.js"]"></script>
+        <script src="@Assets["js/offline-store.js"]"></script>
+        <script src="@Assets["js/offline-client.js"]"></script>
     }
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
     <script src="@Assets["js/app.js"]"></script>
     <script src="@Assets["js/app-startup.js"]"></script>
     <script src="@Assets["js/developer-signature.js"]"></script>

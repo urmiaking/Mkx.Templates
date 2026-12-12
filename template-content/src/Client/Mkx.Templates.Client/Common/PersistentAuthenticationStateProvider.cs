@@ -5,6 +5,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Mkx.Templates.Shared.Routes;
+using Mkx.Templates.Client.Services;
 
 namespace Mkx.Templates.Client.Common;
 
@@ -18,11 +19,19 @@ public sealed class PersistentAuthenticationStateProvider : AuthenticationStateP
     private AuthenticationState _current = new(new ClaimsPrincipal(new ClaimsIdentity()));
     private Task<AuthenticationState> _stateTask;
     public bool HasConnectionError { get; private set; }
+    public bool IsOfflineIdentity { get; private set; }
+    private readonly ConnectivityService? _connectivity;
 
-    public PersistentAuthenticationStateProvider(PersistentComponentState state, HttpClient client, JsonSerializerOptions jsonOptions)
+    public PersistentAuthenticationStateProvider(PersistentComponentState state, HttpClient client, JsonSerializerOptions jsonOptions, ConnectivityService? connectivity = null)
     {
         _client = client;
         _jsonOptions = jsonOptions;
+        _connectivity = connectivity;
+        if (_connectivity is not null)
+        {
+            _connectivity.ConnectivityChanged += OnConnectivityChanged;
+            _connectivity.IdentityRefreshRequested += OnIdentityRefreshRequested;
+        }
         if (state.TryTakeFromJson<UserInfo>(nameof(UserInfo), out var userInfo) && userInfo is not null)
         {
             _current = CreateState(userInfo);
@@ -47,11 +56,13 @@ public sealed class PersistentAuthenticationStateProvider : AuthenticationStateP
         {
             var previous = _current;
             var hadConnectionError = HasConnectionError;
+            var wasOfflineIdentity = IsOfflineIdentity;
             try
             {
                 using var response = await _client.GetAsync(ApiUrls.Accounts.AuthState(), token);
                 AuthenticationState next;
-                if (response.StatusCode == HttpStatusCode.Unauthorized)
+                if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden ||
+                    response.Headers.Contains("X-Mkx-Offline-Identity"))
                     next = new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity()));
                 else
                 {
@@ -61,14 +72,16 @@ public sealed class PersistentAuthenticationStateProvider : AuthenticationStateP
                     next = CreateState(info);
                 }
                 if (!SamePrincipal(_current, next)) _current = next;
-                HasConnectionError = false;
+                IsOfflineIdentity = response.Headers.Contains("X-Mkx-Offline");
+                HasConnectionError = IsOfflineIdentity || response.Headers.Contains("X-Mkx-Offline-Identity");
             }
             catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException)
             {
                 if (token.IsCancellationRequested) throw;
                 HasConnectionError = true; // Retain the last known principal; network failure is not logout.
+                IsOfflineIdentity = _current.User.Identity?.IsAuthenticated == true;
             }
-            if (notify && (!ReferenceEquals(previous, _current) || hadConnectionError != HasConnectionError))
+            if (notify && (!ReferenceEquals(previous, _current) || hadConnectionError != HasConnectionError || wasOfflineIdentity != IsOfflineIdentity))
             {
                 _stateTask = Task.FromResult(_current);
                 NotifyAuthenticationStateChanged(_stateTask);
@@ -88,6 +101,19 @@ public sealed class PersistentAuthenticationStateProvider : AuthenticationStateP
     private static AuthenticationState CreateState(UserInfo info) => new(new ClaimsPrincipal(
         info.UserClaims.Count > 0 ? new ClaimsIdentity(info.Claims, nameof(PersistentAuthenticationStateProvider)) : new ClaimsIdentity()));
 
+    private void OnConnectivityChanged()
+    {
+        if (_connectivity?.IsOnline == true) _ = RefreshOnReconnectAsync();
+    }
+
+    private void OnIdentityRefreshRequested() => _ = RefreshOnReconnectAsync();
+
+    private async Task RefreshOnReconnectAsync()
+    {
+        try { await RefreshAsync(); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+    }
+
     private async Task RefreshLoopAsync()
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(5));
@@ -100,6 +126,11 @@ public sealed class PersistentAuthenticationStateProvider : AuthenticationStateP
 
     public async ValueTask DisposeAsync()
     {
+        if (_connectivity is not null)
+        {
+            _connectivity.ConnectivityChanged -= OnConnectivityChanged;
+            _connectivity.IdentityRefreshRequested -= OnIdentityRefreshRequested;
+        }
         await _lifetime.CancelAsync();
         try { await _stateTask; } catch (OperationCanceledException) { }
         await _refreshLoop;

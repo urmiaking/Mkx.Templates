@@ -2,22 +2,21 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
-const source = readFileSync(new URL('../../src/Server/Mkx.Templates.Server/wwwroot/service-worker.template.js', import.meta.url), 'utf8').replace('__BUILD_ID__', 'test-build');
-function worker() {
+const source = readFileSync(new URL('../../src/Server/Mkx.Templates.Server/wwwroot/service-worker.template.js', import.meta.url), 'utf8').replace('__OFFLINE_MODE__', JSON.stringify('ReadOnly')).replace('__BUILD_ID__', 'test-build').replace('__PRECACHE_ASSETS__', JSON.stringify({'/_framework/app.wasm':'/_framework/app.hash.wasm','/_framework/app.hash.wasm':'/_framework/app.hash.wasm','/_framework/app.pdb':'/_framework/app.hash.pdb','/_framework/app.hash.pdb':'/_framework/app.hash.pdb'}));
+function worker(mode = "ReadOnly") {
     const handlers = new Map(), stores = new Map();
-    let skipped = 0, offline = false, failPrecache = false;
-    const progress = [];
+    let skipped = 0, offline = false, missing = null; const messages = [];
     const key = request => typeof request === 'string' ? new URL(request, 'https://example.test').href : request.url;
     const cache = name => {
         if (!stores.has(name)) stores.set(name, new Map());
         const data = stores.get(name);
-        return { addAll: async urls => { if (failPrecache && urls.includes('/icon-512.png')) throw new Error('download failed'); urls.forEach(url => data.set(key(url), new Response('offline-page'))); },
+        return { addAll: async urls => urls.forEach(url => data.set(key(url), new Response('offline-page'))),
             match: async request => data.get(key(request))?.clone(), put: async (request,response) => data.set(key(request), response) };
     };
-    const self = { location: { origin: 'https://example.test' }, clients: { claim: async () => {}, matchAll: async () => [{ postMessage: data => progress.push(data) }] },
+    const self = { location: { origin: 'https://example.test' }, clients: { claim: async () => {}, matchAll: async () => [{postMessage: message => messages.push(message)}] },
         addEventListener: (name,handler) => handlers.set(name, handler), skipWaiting: async () => { skipped++; } };
-    vm.runInNewContext(source, { self, URL, Response, caches: { open: async name => cache(name), keys: async () => [...stores.keys()], delete: async name => stores.delete(name) },
-        fetch: async request => { if (offline) throw new TypeError('offline'); const response = new Response('network', { headers: { 'Content-Type': request.url.endsWith('.html') ? 'text/html' : 'application/octet-stream', 'Cache-Control': request.private ? 'private' : 'public' } }); Object.defineProperty(response,'type',{value:'basic'}); return response; } });
+    vm.runInNewContext(source.replace('const MODE = "ReadOnly";', 'const MODE = '+JSON.stringify(mode)+';'), { self, URL, Response, Request: class extends Request { constructor(url,init){ super(new URL(url,'https://example.test'),init); } }, caches: { open: async name => cache(name), keys: async () => [...stores.keys()], delete: async name => stores.delete(name) },
+        fetch: async request => { if (offline) throw new TypeError('offline'); const response = new Response(request.url.endsWith('/offline-app-shell') ? '<script type="importmap">{"imports":{"_framework/resource-collection.js":"./_framework/resource-collection.TEST.js"}}</script><div>offline-page</div>' : 'network', { status: new URL(request.url).pathname === missing ? 404 : request.status || 200, headers: { 'Content-Type': (request.url.endsWith('.html') || request.url.endsWith('/offline-app-shell')) ? 'text/html' : 'application/octet-stream', 'Cache-Control': request.private ? 'private' : 'public' } }); Object.defineProperty(response,'type',{value:'basic'}); return response; } });
     async function dispatch(name, properties = {}) {
         let response;
         const pending = [];
@@ -25,7 +24,7 @@ function worker() {
         await Promise.all(pending);
         return response ? await response : undefined;
     }
-    return { stores, cache, dispatch, progress, failPrecache: () => { failPrecache = true; }, get skipped() { return skipped; }, goOffline: () => { offline = true; } };
+    return { stores, cache, dispatch, messages, get skipped() { return skipped; }, goOffline: () => { offline = true; }, failAsset: path => { missing = path; } };
 }
 const request = (path, extra = {}) => ({ method: 'GET', mode: 'cors', url: new URL(path, 'https://example.test').href, ...extra });
 test('worker activates when the page sends the safe activation message', async () => { const app = worker(); await app.dispatch('install'); assert.equal(app.skipped,0); await app.dispatch('message',{data:{action:'ignored'}}); assert.equal(app.skipped,0); await app.dispatch('message',{data:{action:'activateUpdate'}}); assert.equal(app.skipped,1); });
@@ -46,26 +45,7 @@ test('only public non-HTML static responses are cached and writes are awaited', 
 test('offline navigation uses public fallback and never a saved authenticated shell', async () => {
     const app = worker(); await app.dispatch('install'); await app.dispatch('fetch',{request:request('/users',{mode:'navigate'})});
     assert.equal(app.stores.get('Mkx.Templates-static-test-build').has('https://example.test/users'),false);
-    app.goOffline(); const response = await app.dispatch('fetch',{request:request('/users',{mode:'navigate'})}); assert.equal(await response.text(),'offline-page');
-});
-test('worker reports real completed downloads and replays latest progress', async () => {
-    const app = worker();
-    await app.dispatch('install');
-    assert.deepEqual(app.progress.map(x => x.completed), [0, 1, 2, 3, 4]);
-    assert.ok(app.progress.every(x => x.total === 4));
-    let snapshot;
-    await app.dispatch('message', { data: { action: 'getUpdateProgress' }, source: { postMessage: data => { snapshot = data; } } });
-    assert.equal(snapshot.completed, 4);
-});
-test('failed precache never activates and removes the incomplete cache', async () => {
-    const app = worker();
-    app.cache('Mkx.Templates-static-old');
-    app.failPrecache();
-    await assert.rejects(app.dispatch('install'), /download failed/);
-    assert.equal(app.stores.has('Mkx.Templates-static-test-build'), false);
-    assert.equal(app.stores.has('Mkx.Templates-static-old'), true);
-    assert.equal(app.skipped, 0);
-    assert.equal(Math.max(...app.progress.map(x => x.completed)), 3);
+    app.goOffline(); const response = await app.dispatch('fetch',{request:request('/users',{mode:'navigate'})}); assert.match(await response.text(),/offline-page/);
 });
 function page({ dirty = false, firstInstall = false, waiting = true } = {}) {
     const helper = readFileSync(new URL('../../src/Server/Mkx.Templates.Server/wwwroot/js/pwa-helper.js', import.meta.url), 'utf8');
@@ -258,4 +238,105 @@ test('enhanced navigation does not initialize a second update lifecycle', async 
     const count = app.loadCount;
     app.rerun();
     assert.equal(app.loadCount, count);
+});
+test('offline shell dependencies are precached and never depend on network', async () => {
+    const app = worker(); await app.dispatch('install'); app.goOffline();
+    for (const path of ['/icon-192.png','/icon-512.png','/favicon.png']) {
+        const response = await app.dispatch('fetch',{request:request(path)});
+        assert.equal(await response.text(),'network');
+    }
+});
+test('online errors do not silently render stale information', async () => {
+    const app = worker(); await app.dispatch('install');
+    for (const status of [401,403]) {
+        const response = await app.dispatch('fetch',{request:request('/',{mode:'navigate',status})});
+        assert.equal(response.status,status);
+    }
+});
+test('logout is network-only and broadcasts revocation only on success', async () => {
+    const app = worker();
+    await app.dispatch('fetch',{request:request('/api/Account/Logout',{method:'POST',status:403})});
+    assert.equal(app.messages.length,0);
+    await app.dispatch('fetch',{request:request('/api/Account/Logout',{method:'POST'})});
+    assert.equal(app.messages[0].action,'offline-revoke');
+    assert.equal(app.stores.size,0);
+});
+
+
+test('server outage returns public offline fallback, never authenticated HTML', async () => {
+    const app = worker(); await app.dispatch('install');
+    for (const status of [500,502,503,504]) {
+        const response = await app.dispatch('fetch',{request:request('/',{mode:'navigate',status})});
+        assert.match(await response.text(),/offline-page/);
+    }
+});
+
+test('install precaches runtime import map modules, manifest and aliased WASM before offline navigation', async () => {
+    const app=worker(); await app.dispatch('install'); app.goOffline();
+    for (const path of ['/manifest.json','/_framework/resource-collection.TEST.js','/_framework/app.wasm','/_framework/app.hash.wasm']) {
+        const response=await app.dispatch('fetch',{request:request(path)});
+        assert.equal(response.ok,true,path);
+        assert.equal(await response.text(),'network');
+    }
+    const response=await app.dispatch('fetch',{request:request('/_framework/dotnet-browser-tools/hot-reload-settings.json')});
+    assert.equal((await response.json()).hotReload,false);
+});
+test('missing required runtime module prevents worker installation', async () => {
+    const app=worker(); app.failAsset('/_framework/resource-collection.TEST.js');
+    await assert.rejects(app.dispatch('install'),/Offline asset unavailable/);
+    assert.equal(app.stores.has('Mkx.Templates-static-test-build'),false);
+});
+
+test('worker progress is monotonic and complete only after shell commit', async()=>{
+    const app=worker();await app.dispatch('install');
+    const progress=app.messages.filter(m=>m.type==='pwa-update-progress');
+    assert.equal(progress[0].completed,0);
+    assert.ok(progress.every((m,i)=>!i||m.completed>=progress[i-1].completed));
+    assert.equal(progress.at(-1).completed,progress.at(-1).total);
+    let latest;
+    await app.dispatch('message',{data:{action:'getUpdateProgress'},source:{postMessage:m=>latest=m}});
+    assert.equal(latest.completed,latest.total);
+});
+test('failed required asset keeps old cache and never reports complete', async()=>{
+    const app=worker();app.cache('Mkx.Templates-static-old');app.failAsset('/_framework/resource-collection.TEST.js');
+    await assert.rejects(app.dispatch('install'),/Offline asset unavailable/);
+    assert.equal(app.stores.has('Mkx.Templates-static-test-build'),false);
+    assert.equal(app.stores.has('Mkx.Templates-static-old'),true);
+    assert.ok(app.messages.filter(m=>m.type==='pwa-update-progress').every(m=>m.completed<m.total));
+});
+test('unknown asset paths do not enter static cache', async()=>{
+    const app=worker();
+    assert.equal(await app.dispatch('fetch',{request:request('/assets/customer-upload.png')}),undefined);
+    assert.equal(app.stores.size,0);
+});
+
+test('Debug symbol aliases are available offline without network after successful install',async()=>{
+    const app=worker();await app.dispatch('install');app.goOffline();
+    for(const path of ['/_framework/app.pdb','/_framework/app.hash.pdb']){
+        const response=await app.dispatch('fetch',{request:request(path)});
+        assert.equal(response.ok,true,path);
+        assert.equal(await response.text(),'network');
+    }
+});
+test('missing Debug symbol prevents a falsely complete worker install',async()=>{
+    const app=worker();app.cache('Mkx.Templates-static-old');app.failAsset('/_framework/app.hash.pdb');
+    await assert.rejects(app.dispatch('install'),/Offline asset unavailable/);
+    assert.equal(app.stores.has('Mkx.Templates-static-test-build'),false);
+    assert.equal(app.stores.has('Mkx.Templates-static-old'),true);
+});
+
+test('failed icon precache leaves previous build intact and never activates', async()=>{
+    const app=worker();app.cache('Mkx.Templates-static-old');app.failAsset('/icon-512.png');
+    await assert.rejects(app.dispatch('install'),/Offline asset unavailable/);
+    assert.equal(app.stores.has('Mkx.Templates-static-old'),true);
+    assert.equal(app.stores.has('Mkx.Templates-static-test-build'),false);
+    assert.equal(app.skipped,0);
+});
+test('Disabled mode installs only the original public notice and icons',async()=>{
+    const app=worker('Disabled');await app.dispatch('install');app.goOffline();
+    const stored=app.stores.get('Mkx.Templates-static-test-build');
+    assert.equal(stored.has('https://example.test/offline.html'),true);
+    assert.equal(stored.has('https://example.test/offline-app-shell'),false);
+    assert.equal(stored.has('https://example.test/_framework/app.hash.wasm'),false);
+    assert.equal((await app.dispatch('fetch',{request:request('/',{mode:'navigate'})})).status,200);
 });

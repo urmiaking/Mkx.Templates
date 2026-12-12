@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
-const source = readFileSync(new URL('../../src/Server/Mkx.Templates.Server/wwwroot/service-worker.template.js', import.meta.url), 'utf8').replace('__BUILD_ID__', 'test');
+const source = readFileSync(new URL('../../src/Server/Mkx.Templates.Server/wwwroot/service-worker.template.js', import.meta.url), 'utf8').replace('__OFFLINE_MODE__', JSON.stringify('ReadOnly')).replace('__BUILD_ID__', 'test').replace('__PRECACHE_ASSETS__', '{}');
 function worker() {
     const handlers = new Map(), shown = [], opened = [];
     const tab = { navigate: async path => { tab.path = path; }, focus: async () => { tab.focused = true; } };
