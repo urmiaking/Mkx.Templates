@@ -32,12 +32,11 @@ public sealed class PersistentAuthenticationStateProvider : AuthenticationStateP
             _connectivity.ConnectivityChanged += OnConnectivityChanged;
             _connectivity.IdentityRefreshRequested += OnIdentityRefreshRequested;
         }
+        // A hydrated UI principal does not establish the browser cache's verified
+        // identity. Always run the auth-state handshake before protected reads.
         if (state.TryTakeFromJson<UserInfo>(nameof(UserInfo), out var userInfo) && userInfo is not null)
-        {
             _current = CreateState(userInfo);
-            _stateTask = Task.FromResult(_current);
-        }
-        else _stateTask = FetchAsync(_lifetime.Token);
+        _stateTask = FetchAsync(_lifetime.Token);
         _refreshLoop = RefreshLoopAsync();
     }
 

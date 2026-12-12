@@ -168,3 +168,25 @@ test('minimal product declares no sample group or prefetch and rejects unregiste
     h.setReply(unavailable);
     assert.equal((await p.fetch(products)).status,503);
 });
+
+test('a hydrated UI can read a prepared list without explicitly fetching auth-state first',async()=>{
+    const h=harness(),p=h.page();
+    await p.fetch(authUrl);await p.fetch(products);
+    h.setReply(async()=>{throw new TypeError('offline');});
+    const reload=h.page(p.sessionStorage);
+    const responses=await Promise.all([reload.fetch(products),reload.fetch(products)]);
+    for(const r of responses){
+        assert.equal(r.headers.get('X-Mkx-Offline'),'1');
+        assert.equal((await r.json()).data[0].name,'Product');
+    }
+    const authRequests=h.requests.filter(r=>r.url.endsWith('auth-state'));
+    assert.equal(authRequests.length,2);
+});
+test('lazy identity handshake never serves old data after an online unauthorized response',async()=>{
+    const h=harness(),p=h.page();
+    await p.fetch(authUrl);await p.fetch(products);
+    const reload=h.page(p.sessionStorage);
+    h.setReply(async req=>new Response('',{status:req.url.endsWith('auth-state')?401:503}));
+    assert.equal((await reload.fetch(products)).status,503);
+    assert.equal(reload.store.session(),null);
+});

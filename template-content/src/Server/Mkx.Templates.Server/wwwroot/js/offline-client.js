@@ -6,7 +6,7 @@
     const account=/^\/account(?:\/|$)/i.test(location.pathname);
     if(account){cache.revoke();return;}
     let connection=navigator.onLine?'unknown':'offline', identity='unknown', authPending, lastWarm=0, warming=false, probing=false, warmTimer;
-    let authEpoch=0, pendingWrites=0;
+    let authEpoch=0, pendingWrites=0, identityBootstrapAttempted=false;
     const listeners=new Map();
     function status(value){
         const changed=connection!==value;
@@ -50,6 +50,13 @@
         }
         return response;
     }
+    async function queueAuth(request){
+        // Serialize authentication reads; older responses cannot replace a newer identity.
+        const previous=authPending;
+        const pending=(async()=>{if(previous){try{await previous;}catch{}}return handleAuth(request);})();
+        authPending=pending;
+        try{return await pending;}finally{if(authPending===pending)authPending=null;}
+    }
     async function wrapped(input,init){
         let url;
         try { url=new URL(typeof input==='string'||input instanceof URL?input:input.url,location.origin); }
@@ -57,12 +64,13 @@
         if(url.origin!==location.origin||!url.pathname.toLowerCase().startsWith('/api/'))return network(input,init);
         const request=new Request(input,init);
         const key=cache.canonical(url), isGet=request.method==='GET';
-        if(isGet&&url.pathname.toLowerCase()===cache.authPath){
-            // Serialize authentication reads; older responses cannot replace a newer identity.
-            const previous=authPending;
-            const pending=(async()=>{if(previous){try{await previous;}catch{}}return handleAuth(request);})();
-            authPending=pending;
-            try{return await pending;}finally{if(authPending===pending)authPending=null;}
+        if(isGet&&url.pathname.toLowerCase()===cache.authPath)return queueAuth(request);
+        // A hydrated or custom auth provider may not issue auth-state at startup.
+        // Restore the gate via the same network-first handshake, never by trusting
+        // sessionStorage alone. Share the pending operation across concurrent reads.
+        if(isGet&&!authPending&&identity==='unknown'&&cache.enabled&&!identityBootstrapAttempted&&cache.session()){
+            identityBootstrapAttempted=true;
+            void queueAuth(new Request(new URL(config.authPath,location.origin),{cache:'no-store',signal:AbortSignal.timeout(10000)})).catch(()=>{});
         }
         if(authPending){try{await authPending;}catch{}}
         const s=identity!=='unknown'?cache.session():null, epoch=authEpoch;
