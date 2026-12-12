@@ -9,12 +9,13 @@
     {
         if (IsBusy) return;
         await BrowserPush.DetachOnLogoutAsync();
-        var result = await TryRequestAsync<HttpClient, bool>(async (client, token) =>
+        await TryRequestAsync<HttpClient, bool>(async (client, token) =>
         {
             using var response = await client.PostAsync(ApiUrls.Accounts.Logout(ClientRoutes.Accounts.Login), null, token);
             response.EnsureSuccessStatusCode();
+            // A successful logout may remove this authorized component before the handler returns.
+            Navigation.NavigateTo(ClientRoutes.Accounts.Login, forceLoad: true);
             return true;
-        });
-        if (result.Succeeded) Navigation.NavigateTo(ClientRoutes.Accounts.Login, forceLoad: true);
+        }, createScope: true, ignoreCancellation: true);
     }
 }

@@ -42,7 +42,7 @@ All `/api/push` endpoints require authentication and the application's normal an
 
 There is **no arbitrary send-to-user API**. Only trusted server-side code invokes `IWebPushSender`. Trusted push endpoint hosts are allowlisted to mitigate SSRF; endpoint URLs never come from arbitrary external targets. Notification click URLs resolve to the same origin. Logout unsubscribes the current browser before removing the authenticated session; a new login silently rebinds an already permitted device. Maximum 20 devices per user.
 
-The service worker preserves the existing cache privacy rules (no HTML, API data or credentials are cached), automatic update activation with a dirty-editor guard and offline fallback. Notification content is browser-visible: don't include secrets or confidential business data. Tests and builds cannot prove receipt on a physical device or in every browser; verify a real HTTPS deployment and representative browsers/devices separately.
+The service worker retains only the anonymous app shell and approved public static resources (never authenticated HTML, API data or credentials); explicitly opted-in GET responses use the separate IndexedDB store described in [OFFLINE.md](OFFLINE.md). It preserves automatic update activation with a dirty-editor guard and offline fallback. Notification content is browser-visible: don't include secrets or confidential business data. Tests and builds cannot prove receipt on a physical device or in every browser; verify a real HTTPS deployment and representative browsers/devices separately.
 
 ## Verification
 

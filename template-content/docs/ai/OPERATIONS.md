@@ -8,7 +8,9 @@
 | Database:ApplyMigrationsOnStartup | false in production; true in Development |
 | Database:SeedOnStartup | false in production; true in Development |
 | BootstrapAdmin:Enabled | false; when enabled requires Username/Password secrets |
-| Features:Pwa | true; registration only outside Development; updates activate automatically when the current page is safe to reload |
+| Features:Pwa | true; updates activate automatically when the current page is safe to reload |
+| Features:PwaInDevelopment | false; opt in for realistic offline testing |
+| Features:Offline | ReadOnly; 24 h / 50 MiB / 15 s; explicit GET policies only; see [OFFLINE.md](OFFLINE.md) |
 | Logging:UseSqlStore | true. Enables the SQL sink and event retrieval on the administrator log page |
 | ReverseProxy:KnownProxies | explicit trusted IPs; keep framework loopback defaults, never trust arbitrary forwarded addresses |
 | Sms:Endpoint | empty; SMS workflows fail rather than pretend to send |
@@ -27,7 +29,7 @@ MapStaticAssets owns the fingerprinted/compressed public asset endpoints and cac
 Responses that issue antiforgery tokens use both `no-cache` and `no-store`. Keep both directives when setting a cache header before token generation so ASP.NET Core can preserve it.
 
 ## PWA update feedback
-The installing worker reports completed precache files after each successful Cache Storage write. The existing controlled page displays an indeterminate progress bar until counts arrive, then a determinate file-count percentage (not bytes or time). Installation failures leave the active version intact and remove the incomplete new cache. A completed update waits for the existing dirty-form/dialog guard, then activates and reloads once. First installation is silent. The page reconciles the controller and installing/waiting worker state locally every second while an update is pending (without additional update network requests), in addition to lifecycle events. Completed file transfers show preparation until installation completes; late progress cannot overwrite activation or first-claim completion. Enhanced navigation retains a single update lifecycle per document. Only the public precache list is counted; runtime Blazor assets are still loaded online-first when requested. HTML and authenticated data remain uncached.
+The installing worker reports completed precache files after each successful Cache Storage write. The existing controlled page displays an indeterminate progress bar until counts arrive, then a determinate file-count percentage (not bytes or time). Installation failures leave the active version intact and remove the incomplete new cache. A completed update waits for the existing dirty-form/dialog guard, then activates and reloads once. First installation is silent. The page reconciles the controller and installing/waiting worker state locally every second while an update is pending (without additional update network requests), in addition to lifecycle events. Completed file transfers show preparation until installation completes; late progress cannot overwrite activation or first-claim completion. Enhanced navigation retains a single update lifecycle per document. Counts cover the anonymous shell and complete SDK/runtime-import resource set. Only manifest-approved public resources and the anonymous shell enter Cache Storage. Operational GET data uses separately encrypted, policy-scoped IndexedDB. See [OFFLINE.md](OFFLINE.md).
 
 ## SMS adapter
 

@@ -1,3 +1,4 @@
+using Mkx.Templates.Server.Offline;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Mkx.Templates.Sdk.Server.Api;
@@ -13,8 +14,10 @@ namespace Mkx.Templates.Server.Controllers;
 [Authorize(Policy = AppPolicies.SampleItems.View)]
 public class SampleItemsController(ISampleItemService service) : ApiControllerBase
 {
+    [OfflineCache("SampleItems")]
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] RequestFilter filter, CancellationToken cancellationToken) => Ok(await service.GetAllAsync(filter, cancellationToken));
+    [OfflineCache("SampleItems")]
     [HttpGet(ApiRoutes.SampleItems.Get)]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken) => Ok(await service.GetAsync(id, cancellationToken));
     [HttpPost]

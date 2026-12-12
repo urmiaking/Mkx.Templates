@@ -1,0 +1,8 @@
+@page "/offline-app-shell"
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@* Public, non-prerendered entry document for the normal WASM router. No user data is rendered here. *@
+@inject NavigationManager Navigation
+
+@code {
+    protected override void OnInitialized() => Navigation.NavigateTo("/");
+}

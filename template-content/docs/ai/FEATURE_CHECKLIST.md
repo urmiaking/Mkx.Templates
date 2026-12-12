@@ -23,6 +23,7 @@
 - [ ] Blazor markup + code-behind using `AppComponentBase` and `TryRequestAsync` (explicit success; legacy `SendRequestAsync` remains for compatibility).
 - [ ] Loading/error/empty/responsive/theme/accessibility behavior.
 - [ ] NavMenu entry only if appropriate.
+- [ ] Review offline-read suitability; opt in only approved GETs, register their groups and bounded prefetches, verify mutation dependencies and stale/error UI. See [OFFLINE.md](OFFLINE.md). No offline writes.
 
 ## Verification
 - [ ] Build affected projects and full solution; run relevant tests.

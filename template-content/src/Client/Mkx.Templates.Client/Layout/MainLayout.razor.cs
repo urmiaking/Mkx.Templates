@@ -15,6 +15,7 @@ public partial class MainLayout : IAsyncDisposable
     private static bool IncludesSample => false;
 #endif
     [Inject] private NavigationManager Navigation { get; set; } = default!;
+    [Inject] private IServiceProvider Services { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private ILogger<MainLayout> Logger { get; set; } = default!;
     [Inject] private BrowserPushService BrowserPush { get; set; } = default!;
@@ -41,6 +42,7 @@ public partial class MainLayout : IAsyncDisposable
     {
         if (firstRender)
         {
+            if (Services.GetService(typeof(ConnectivityService)) is ConnectivityService connectivity) await connectivity.StartAsync();
             try
             {
                 _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/navigation.js");

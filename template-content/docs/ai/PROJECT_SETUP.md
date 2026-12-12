@@ -10,6 +10,8 @@ The template provides infrastructure and a tested development reference. Its def
 - Replace the mark and copy in `src/Client/Mkx.Templates.Client/Components/BrandLockup.razor`, identity-page branding and the splash screen as appropriate. Search for remaining template identity before finishing.
 - Check favicon and application branding in a real browser, inspect manifest/icon requests, and check service-worker update behavior when PWA is enabled. Do not claim an installed-PWA check from source inspection alone.
 
+Review [OFFLINE.md](OFFLINE.md) when setting up a product: select the offline mode and explicitly approve only safe GET responses. The sample adapter is optional; remove its group/prefetch when replacing the sample. Verify the generated app name, scope and actual offline reload.
+
 Paths above are relative to the generated solution and use the template's original project names; project generation substitutes the actual solution name.
 
 The shared host loads `js/developer-signature.js` on every full document load, including static SSR account pages and interactive WASM pages. It prints the original template author credit (Masoud Khodadadi) in the browser console once per document, without affecting product branding, navigation, or the visible UI.

@@ -15,7 +15,7 @@ try {
         $executed += [int]$trx.TestRun.ResultSummary.Counters.executed
     }
     if ($executed -eq 0) { throw "No tests executed." }
-    node --test Tests/browser/pwa.test.mjs Tests/browser/push.test.mjs Tests/browser/otp-request-lock.test.mjs Tests/browser/appearance.test.mjs Tests/browser/startup.test.mjs Tests/browser/login-captcha.test.mjs Tests/browser/developer-signature.test.mjs Tests/browser/ui-picker.test.mjs Tests/browser/ui-file-upload.test.mjs
+    node --test Tests/browser/pwa.test.mjs Tests/browser/offline-store.test.mjs Tests/browser/push.test.mjs Tests/browser/otp-request-lock.test.mjs Tests/browser/appearance.test.mjs Tests/browser/startup.test.mjs Tests/browser/login-captcha.test.mjs Tests/browser/developer-signature.test.mjs Tests/browser/ui-picker.test.mjs Tests/browser/ui-file-upload.test.mjs
     if ($LASTEXITCODE -ne 0) { throw "Browser behavior tests failed." }
     Write-Host "Verified $executed .NET tests and Browser behavior tests. Results: $results"
 } finally { Pop-Location }
