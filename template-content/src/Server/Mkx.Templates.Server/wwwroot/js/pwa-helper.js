@@ -4,19 +4,21 @@
     window.__mkxPwaInitialized = true;
     let refreshing = false;
     let deferredPrompt;
-    const changedForms = new Set();
+    const changedForms = new Map();
+    const savedRevision = form => form.getAttribute?.('data-pwa-save-revision') ?? null;
     const markChanged = event => {
         const form = event.target.closest?.('form');
-        if (form) changedForms.add(form);
+        if (form) changedForms.set(form, savedRevision(form));
     };
     document.addEventListener('input', markChanged, { passive: true });
     document.addEventListener('change', markChanged, { passive: true });
     const hasChanges = () => {
-        for (const form of changedForms) {
-            if (!form.isConnected) changedForms.delete(form);
+        for (const [form, revision] of changedForms) {
+            const current = savedRevision(form);
+            if (!form.isConnected || (revision !== null && current !== null && current !== revision)) changedForms.delete(form);
         }
         return changedForms.size > 0 || Boolean(document.querySelector(
-            '[data-unsaved="true"], .ui-form[aria-busy="true"], dialog[open], #app-loading'));
+            '[data-unsaved="true"], .ui-form[aria-busy="true"], form[aria-busy="true"], dialog[open], #app-loading'));
     };
     function banner(id, text, label, action) {
         if (document.getElementById(id)) return;
@@ -47,8 +49,15 @@
         let reloadNoticeShown = false;
         let lastProgress = 0;
         let watchInstalling;
+        let activationAttempts = 0;
+        let activationRequestedAt = 0;
+        let recoveryButton;
+        let started = false;
+        const activationRetryMs = 5000;
+        const maxActivationAttempts = 3;
+        const activationTimeoutMs = 15000;
 
-        function showUpdate(phase, percent, detail = '') {
+        function showUpdate(phase, percent, detail = '', recovery) {
             if (!updatePanel) {
                 updatePanel = document.createElement('aside');
                 updatePanel.id = 'pwa-update';
@@ -76,12 +85,19 @@
                 progressBar.setAttribute('aria-label', 'پیشرفت دریافت فایل‌های به‌روزرسانی');
                 detailText = document.createElement('p');
                 detailText.className = 'pwa-update-detail';
-                updatePanel.append(header, progressBar, detailText);
+                recoveryButton = document.createElement('button');
+                recoveryButton.type = 'button';
+                recoveryButton.className = 'pwa-btn pwa-update-action';
+                recoveryButton.hidden = true;
+                updatePanel.append(header, progressBar, detailText, recoveryButton);
                 document.body.append(updatePanel);
             }
             if (updatePanel.isConnected === false) document.body.append(updatePanel);
             if (phaseText.textContent !== phase) phaseText.textContent = phase;
             detailText.textContent = detail;
+            recoveryButton.hidden = !recovery;
+            recoveryButton.textContent = recovery?.label || '';
+            recoveryButton.onclick = recovery?.action || null;
             if (Number.isFinite(percent)) {
                 progressBar.value = percent;
                 progressText.textContent = new Intl.NumberFormat('fa-IR').format(percent) + '٪';
@@ -112,7 +128,7 @@
 
 
         function applyUpdate() {
-            if (refreshing || (!pendingWorker && !pendingReload)) return;
+            if (refreshing || document.visibilityState === 'hidden' || (!pendingWorker && !pendingReload)) return;
             if (hasChanges()) {
                 showUpdate('نسخه جدید آماده است', 100, 'پس از پایان ویرایش یا بستن پنجره، برنامه خودکار به‌روزرسانی می‌شود.');
                 if (retryTimer === undefined) retryTimer = setTimeout(() => {
@@ -139,16 +155,80 @@
             }
             const worker = pendingWorker;
             pendingWorker = undefined;
-            if (worker.state !== 'redundant' && worker !== requestedWorker) {
+            if (worker.state === 'redundant') { failUpdate(); return; }
+            if (worker !== requestedWorker) {
                 requestedWorker = worker;
-                showUpdate('در حال اعمال نسخه جدید', 100, 'برنامه تا لحظاتی دیگر دوباره بارگذاری می‌شود.');
-                try { worker.postMessage({ action: 'activateUpdate' }); }
-                catch { requestedWorker = undefined; failUpdate(); }
+                activationAttempts = 0;
+                activationRequestedAt = Date.now();
+            }
+            if (worker.state === 'installed') sendActivation(worker);
+            else watchActivation();
+        }
+
+        function sendActivation(worker) {
+            if (refreshing || pendingReload || document.visibilityState === 'hidden' || worker !== requestedWorker ||
+                worker.state !== 'installed' || worker === workers.controller || hasChanges()) return;
+            activationAttempts++;
+            activationRequestedAt = Date.now();
+            showUpdate('در حال اعمال نسخه جدید', 100, 'در انتظار فعال شدن نسخه جدید.');
+            try { worker.postMessage({ action: 'activateUpdate' }); }
+            catch { /* A bounded watchdog retries a lost or rejected message. */ }
+        }
+
+        function showBlocked() {
+            showUpdate('نسخه جدید آماده است', 100, 'پس از پایان ویرایش یا بستن پنجره، برنامه خودکار به‌روزرسانی می‌شود.');
+        }
+
+        function recoverActivation(worker) {
+            // Never bypass the guard, even after a manual recovery click.
+            reconcileUpdate();
+            if (refreshing || pendingReload || worker !== requestedWorker || document.visibilityState === 'hidden') return;
+            if (hasChanges()) { showBlocked(); return; }
+            if (worker.state === 'installed' && registration?.waiting === worker) {
+                activationAttempts = 0;
+                sendActivation(worker);
+            } else if (worker.state === 'activated' && registration?.active === worker) {
+                // The browser confirms the complete new worker is active; a new
+                // navigation may recover a page that missed controller takeover.
+                pendingReload = true;
+                applyUpdate();
+            } else {
+                activationRequestedAt = Date.now();
+                showUpdate('در حال اعمال نسخه جدید', 100, 'در انتظار فعال شدن نسخه جدید در این صفحه.');
+            }
+        }
+
+        function watchActivation() {
+            const worker = requestedWorker;
+            if (!worker || refreshing || pendingReload || document.visibilityState === 'hidden') return;
+            if (worker.state === 'redundant') {
+                requestedWorker = undefined;
+                failUpdate();
+                return;
+            }
+            if (hasChanges()) { showBlocked(); return; }
+            const elapsed = Date.now() - activationRequestedAt;
+            if (worker.state === 'installed' && registration?.waiting === worker) {
+                if (elapsed < activationRetryMs) return;
+                if (activationAttempts < maxActivationAttempts) {
+                    sendActivation(worker);
+                    return;
+                }
+                showUpdate('فعال‌سازی نسخه جدید کامل نشد', 100, 'نسخه فعلی قابل استفاده است؛ دوباره برای اعمال نسخه جدید تلاش کنید.',
+                    { label: 'اعمال نسخه جدید', action: () => recoverActivation(worker) });
+            } else if (elapsed >= activationTimeoutMs) {
+                const active = worker.state === 'activated' && registration?.active === worker;
+                showUpdate('فعال‌سازی نسخه جدید طولانی شده است', 100,
+                    active ? 'نسخه جدید فعال است؛ برای بارگذاری امن صفحه اقدام کنید.' : 'هنوز در انتظار تأیید فعال‌سازی از مرورگر هستیم.',
+                    { label: active ? 'اعمال نسخه جدید' : 'بررسی دوباره', action: () => recoverActivation(worker) });
+            } else {
+                showUpdate('در حال اعمال نسخه جدید', 100, 'در انتظار فعال شدن نسخه جدید در این صفحه.');
             }
         }
 
         function queueUpdate(worker) {
             if (!worker || !workers.controller || worker === workers.controller || worker.state !== 'installed' || worker === requestedWorker) return;
+            if (requestedWorker && requestedWorker !== worker) requestedWorker = undefined;
             pendingWorker = worker;
             applyUpdate();
         }
@@ -157,14 +237,16 @@
             const previous = controller;
             const current = workers.controller;
             if (previous === current) return;
-            controller = current;
+            // A temporary null controller during mobile resume is not a first install.
             if (!current) return;
+            controller = current;
             if (installingWorker === current) installingWorker = undefined;
             if (requestedWorker === current) requestedWorker = undefined;
             if (pendingWorker === current) pendingWorker = undefined;
             if (previous) {
                 pendingReload = true;
                 pendingWorker = undefined;
+                requestedWorker = undefined;
                 installingWorker = undefined;
                 applyUpdate();
             } else if (!installingWorker && !pendingWorker && !pendingReload) {
@@ -197,7 +279,12 @@
                     failUpdate();
                 } else if (worker.state === 'activating' || worker.state === 'activated') {
                     // Another tab may have requested activation before our statechange.
-                    if (workers.controller) showUpdate('در حال اعمال نسخه جدید', 100, 'در انتظار فعال شدن نسخه جدید در این صفحه.');
+                    if (workers.controller && requestedWorker !== worker) {
+                        requestedWorker = worker;
+                        activationAttempts = 0;
+                        activationRequestedAt = Date.now();
+                        installingWorker = undefined;
+                    }
                 }
             }
             if (requestedWorker?.state === 'redundant') {
@@ -210,6 +297,8 @@
             }
             // The waiting slot is authoritative even if an installed event was delayed.
             queueUpdate(registration?.waiting);
+            if (pendingWorker && pendingWorker.state !== 'installed') applyUpdate();
+            watchActivation();
         }
 
         workers.addEventListener('controllerchange', reconcileUpdate);
@@ -224,6 +313,8 @@
         }
 
         async function start() {
+            if (started) return;
+            started = true;
             try {
                 registration = await workers.register('/service-worker.js', { updateViaCache: 'none' });
                 lastCheck = Date.now();
@@ -247,17 +338,27 @@
                 setInterval(checkForUpdate, 300000);
                 // A short reconciliation is local only; never request new files here.
                 setInterval(() => { if (workers.controller !== controller || installingWorker || pendingWorker || requestedWorker || pendingReload || registration.installing || registration.waiting) reconcileUpdate(); }, 1000);
-                document.addEventListener('visibilitychange', () => {
-                    if (document.visibilityState === 'visible') {
-                        reconcileUpdate();
-                        void checkForUpdate();
+                const resume = () => {
+                    if (document.visibilityState === 'hidden') return;
+                    reconcileUpdate();
+                    // A frozen/background page can miss progress messages. Ask
+                    // the currently installing worker for its latest real count.
+                    if (installingWorker?.state === 'installing') {
+                        try { installingWorker.postMessage({ action: 'getUpdateProgress' }); } catch {}
                     }
-                });
+                    void checkForUpdate();
+                };
+                document.addEventListener('visibilitychange', resume);
+                window.addEventListener('pageshow', resume);
+                window.addEventListener('online', resume);
             } catch { console.warn('Offline support is unavailable.'); }
         }
 
-        if (document.readyState === 'complete') void start();
-        else window.addEventListener('load', start, { once: true });
+        if (document.readyState !== 'loading') void start();
+        else {
+            document.addEventListener('DOMContentLoaded', start, { once: true });
+            window.addEventListener('load', start, { once: true });
+        }
     }
     window.addEventListener('beforeinstallprompt', event => {
         event.preventDefault(); deferredPrompt = event;

@@ -49,29 +49,31 @@ test('offline navigation uses public fallback and never a saved authenticated sh
 });
 function page({ dirty = false, firstInstall = false, waiting = true } = {}) {
     const helper = readFileSync(new URL('../../src/Server/Mkx.Templates.Server/wwwroot/js/pwa-helper.js', import.meta.url), 'utf8');
-    const handlers = new Map(), docHandlers = new Map(), loadHandlers = [], messages = [], timers = new Map();
+    const handlers = new Map(), docHandlers = new Map(), winHandlers = new Map(), loadHandlers = [], messages = [], timers = new Map();
     const intervals = [], panels = [];
     let reloads = 0, timerId = 0, checks = 0, now = 1000000;
     const nextWorker = { state: 'installed', postMessage: message => messages.push(message), addEventListener: (name, handler) => handlers.set('worker-' + name, handler) };
     const registration = { waiting: waiting ? nextWorker : null, installing: null, addEventListener: (name, handler) => handlers.set(name, handler),
         update: async () => { checks++; } };
     const serviceWorker = { controller: firstInstall ? null : {}, addEventListener: (name, action) => handlers.set(name, action), register: async () => registration };
-    const document = { readyState: 'loading', addEventListener: (name, action) => docHandlers.set(name, action), querySelector: () => dirty ? {} : null,
+    const document = { visibilityState: 'visible', readyState: 'loading', addEventListener: (name, action) => docHandlers.set(name, action), querySelector: () => dirty ? {} : null,
         getElementById: () => null, body: { append(panel) { panels.push(panel); } },
         createElement: tag => ({ tag, children: [], textContent: '', setAttribute() {}, removeAttribute(name) { delete this[name]; }, append(...children) { this.children.push(...children); }, remove() { this.removed = true; } }) };
     const context = { document, navigator: { userAgent: 'test', serviceWorker },
-        window: { addEventListener: (name, action) => { if (name === 'load') loadHandlers.push(action); } },
+        window: { addEventListener: (name, action) => { if (name === 'load') loadHandlers.push(action); else winHandlers.set(name, action); } },
         location: { reload: () => reloads++ }, sessionStorage: { getItem: () => null, setItem() {} },
         matchMedia: () => ({ matches: false }), Date: { now: () => now },
         setTimeout: callback => { const id = ++timerId; timers.set(id, callback); return id; },
         clearTimeout: id => timers.delete(id), setInterval: callback => intervals.push(callback) };
     vm.runInNewContext(helper, context);
     return {
-        messages, panels, registration, nextWorker, docHandlers, handlers,
+        messages, panels, registration, nextWorker, docHandlers, winHandlers, handlers,
         start: () => loadHandlers[0](),
         rerun: () => vm.runInNewContext(helper, context),
         get loadCount() { return loadHandlers.length; },
         setDirty: value => { dirty = value; },
+        setVisibility: value => { document.visibilityState = value; },
+        advance: ms => { now += ms; },
         claim: (worker, notify = true) => { serviceWorker.controller = worker; if (notify) handlers.get('controllerchange')(); },
         reconcile: () => intervals[1](),
         retry: () => { for (const [id, callback] of [...timers]) { timers.delete(id); callback(); } },
@@ -129,9 +131,11 @@ test('initial service worker claim does not reload; periodic checks discover lat
     assert.equal(app.reloads, 0);
     app.registration.waiting = app.nextWorker;
     await app.poll();
+    assert.equal(app.messages.length, 1);
     await app.poll();
     assert.equal(app.checks, 2);
-    assert.equal(app.messages.length, 1);
+    assert.equal(app.messages.length, 2); // The installed worker has not acknowledged activation.
+    assert.ok(app.messages.every(x => x.action === 'activateUpdate'));
     app.claim(app.nextWorker);
     app.retry();
     assert.equal(app.reloads, 1);
@@ -339,4 +343,140 @@ test('Disabled mode installs only the original public notice and icons',async()=
     assert.equal(stored.has('https://example.test/offline-app-shell'),false);
     assert.equal(stored.has('https://example.test/_framework/app.hash.wasm'),false);
     assert.equal((await app.dispatch('fetch',{request:request('/',{mode:'navigate'})})).status,200);
+});
+
+test('persistent native form clears only after an acknowledged save, never merely on submit', async () => {
+    const app = page({ waiting: false });
+    await app.start();
+    let revision = '0';
+    const form = { isConnected: true, getAttribute: () => revision };
+    app.docHandlers.get('input')({ target: { closest: () => form } });
+    app.registration.waiting = app.nextWorker;
+    app.reconcile();
+    assert.equal(app.messages.filter(x => x.action === 'activateUpdate').length, 0);
+    // A failed or pending submit does not change the save revision.
+    app.retry();
+    assert.equal(app.messages.filter(x => x.action === 'activateUpdate').length, 0);
+    revision = '1';
+    app.setDirty(true);
+    app.retry();
+    assert.equal(app.messages.filter(x => x.action === 'activateUpdate').length, 0);
+    app.setDirty(false);
+    app.retry();
+    assert.equal(app.messages.filter(x => x.action === 'activateUpdate').length, 1);
+    // Edits after a successful save still block reload.
+    app.docHandlers.get('change')({ target: { closest: () => form } });
+    app.claim(app.nextWorker);
+    app.retry();
+    assert.equal(app.reloads, 0);
+    revision = '2';
+    app.retry();
+    app.retry();
+    assert.equal(app.reloads, 1);
+});
+test('activation watchdog retries only three times, then offers safe manual recovery', async () => {
+    const app = page();
+    await app.start();
+    const sends = () => app.messages.filter(x => x.action === 'activateUpdate').length;
+    assert.equal(sends(), 1);
+    app.advance(4999); app.reconcile();
+    assert.equal(sends(), 1);
+    app.advance(1); app.reconcile();
+    assert.equal(sends(), 2);
+    app.advance(5000); app.reconcile();
+    assert.equal(sends(), 3);
+    app.advance(5000); app.reconcile();
+    const button = app.panels[0].children[3];
+    assert.equal(button.hidden, false);
+    assert.equal(button.textContent, 'اعمال نسخه جدید');
+    app.advance(60000); app.reconcile();
+    assert.equal(sends(), 3);
+    // A previously rendered manual action cannot bypass a newly dirty form.
+    app.setDirty(true);
+    button.onclick();
+    assert.equal(sends(), 3);
+    assert.equal(app.reloads, 0);
+    app.setDirty(false);
+    app.reconcile();
+    button.onclick();
+    assert.equal(sends(), 4);
+    assert.equal(button.hidden, true);
+    app.claim(app.nextWorker);
+    app.retry();
+    assert.equal(app.reloads, 1);
+});
+test('manual reload requires browser-confirmed activated worker and respects unsaved edits', async () => {
+    const app = page();
+    await app.start();
+    app.nextWorker.state = 'activating';
+    app.registration.waiting = null;
+    app.registration.active = app.nextWorker;
+    app.advance(15000); app.reconcile();
+    const button = app.panels[0].children[3];
+    assert.equal(button.textContent, 'بررسی دوباره');
+    button.onclick();
+    app.retry();
+    assert.equal(app.reloads, 0);
+    app.nextWorker.state = 'activated';
+    app.advance(15000); app.reconcile();
+    assert.equal(button.textContent, 'اعمال نسخه جدید');
+    app.setDirty(true);
+    button.onclick();
+    app.retry();
+    assert.equal(app.reloads, 0);
+    app.setDirty(false); app.reconcile();
+    button.onclick(); app.retry(); app.retry();
+    assert.equal(app.reloads, 1);
+});
+test('mobile resume requests latest installing progress and reconciles missed completion', async () => {
+    const app = page({ waiting: false });
+    await app.start();
+    app.nextWorker.state = 'installing';
+    app.registration.installing = app.nextWorker;
+    app.handlers.get('updatefound')();
+    app.setVisibility('hidden');
+    const count = app.messages.filter(x => x.action === 'getUpdateProgress').length;
+    app.setVisibility('visible');
+    app.winHandlers.get('pageshow')();
+    assert.equal(app.messages.filter(x => x.action === 'getUpdateProgress').length, count + 1);
+    app.handlers.get('message')({ source: app.nextWorker, data: { type: 'pwa-update-progress', completed: 3, total: 4 } });
+    assert.equal(app.panels[0].children[1].value, 75);
+    app.setVisibility('hidden');
+    app.nextWorker.state = 'installed';
+    app.registration.installing = null;
+    app.registration.waiting = app.nextWorker;
+    app.reconcile();
+    assert.equal(app.messages.filter(x => x.action === 'activateUpdate').length, 0);
+    app.setVisibility('visible');
+    app.docHandlers.get('visibilitychange')();
+    assert.equal(app.messages.filter(x => x.action === 'activateUpdate').length, 1);
+    app.claim(null, false); app.reconcile();
+    app.claim(app.nextWorker, false);
+    app.winHandlers.get('pageshow')();
+    app.retry();
+    assert.equal(app.reloads, 1);
+});
+test('update activation retries are paused in background and during dirty edits', async () => {
+    const app = page(); await app.start();
+    const sends = () => app.messages.filter(x => x.action === 'activateUpdate').length;
+    app.setVisibility('hidden');
+    app.advance(20000); app.reconcile();
+    assert.equal(sends(), 1);
+    app.setVisibility('visible'); app.setDirty(true);
+    app.winHandlers.get('pageshow')();
+    assert.equal(sends(), 1);
+    app.setDirty(false); app.reconcile();
+    assert.equal(sends(), 2);
+    app.claim(app.nextWorker);
+    app.setVisibility('hidden');
+    app.retry(); assert.equal(app.reloads, 0);
+    app.setVisibility('visible'); app.winHandlers.get('pageshow')();
+    assert.equal(app.reloads, 1);
+});
+test('DOMContentLoaded starts the update lifecycle before load without duplicate registration', async () => {
+    const app = page();
+    await app.docHandlers.get('DOMContentLoaded')();
+    await app.start();
+    assert.equal(app.messages.filter(x => x.action === 'activateUpdate').length, 1);
+    assert.equal(app.panels.length, 1);
 });

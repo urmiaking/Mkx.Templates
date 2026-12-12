@@ -2046,6 +2046,8 @@ textarea {
 :root[data-theme=dark] .pwa-update {
     box-shadow: 0 12px 36px #00000066, 0 3px 10px #00000033;
 }
+.pwa-update-action[hidden] { display: none; }
+.pwa-update-action { justify-self: start; }
 .pwa-update-header { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 .pwa-update-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; font-size: 26px; color: var(--ui-secondary); background: color-mix(in srgb, var(--ui-secondary) 12%, var(--ui-surface)); }
 .pwa-update-header strong { font-size: 14px; }
