@@ -26,6 +26,9 @@ MapStaticAssets owns the fingerprinted/compressed public asset endpoints and cac
 
 Responses that issue antiforgery tokens use both `no-cache` and `no-store`. Keep both directives when setting a cache header before token generation so ASP.NET Core can preserve it.
 
+## PWA update feedback
+The installing worker reports completed precache files after each successful Cache Storage write. The existing controlled page displays an indeterminate progress bar until counts arrive, then a determinate file-count percentage (not bytes or time). Installation failures leave the active version intact and remove the incomplete new cache. A completed update waits for the existing dirty-form/dialog guard, then activates and reloads once. First installation is silent. The page reconciles the controller and installing/waiting worker state locally every second while an update is pending (without additional update network requests), in addition to lifecycle events. Completed file transfers show preparation until installation completes; late progress cannot overwrite activation or first-claim completion. Enhanced navigation retains a single update lifecycle per document. Only the public precache list is counted; runtime Blazor assets are still loaded online-first when requested. HTML and authenticated data remain uncached.
+
 ## SMS adapter
 
 SmsSender is a typed HttpClient with a 15-second timeout. Configure an HTTPS webhook receiving JSON `{ phoneNumber, message }`, optionally authenticated with X-API-Key. A 2xx means accepted, not delivered; non-2xx is a failure. Configure your provider adapter when its contract differs. No automatic retry is applied to sends because retries can duplicate messages; add idempotency/delivery status using the chosen provider's contract. Replace ISmsSender in DI rather than duplicating scanning registrations.

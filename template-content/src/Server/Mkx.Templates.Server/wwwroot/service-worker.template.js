@@ -3,7 +3,35 @@ const CACHE_PREFIX = 'Mkx.Templates-static-';
 const CACHE_NAME = CACHE_PREFIX + '__BUILD_ID__';
 const OFFLINE_URL = '/offline.html';
 const PRECACHE = [OFFLINE_URL, '/icon-192.png', '/icon-512.png', '/favicon.png'];
-self.addEventListener('install', event => event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(PRECACHE))));
+let installProgress;
+async function reportInstall(completed, total) {
+    const progress = { type: 'pwa-update-progress', completed, total };
+    installProgress = progress;
+    // Messaging is best effort; it must never prevent installation.
+    try {
+        const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const client of clients) {
+            try { client.postMessage(progress); } catch {}
+        }
+    } catch {}
+}
+self.addEventListener('install', event => event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await reportInstall(0, PRECACHE.length);
+    try {
+        // Count a file only after its response is fully downloaded and cached.
+        let completed = 0;
+        const results = await Promise.allSettled(PRECACHE.map(async url => {
+            await cache.addAll([url]);
+            await reportInstall(++completed, PRECACHE.length);
+        }));
+        const failed = results.find(result => result.status === 'rejected');
+        if (failed) throw failed.reason;
+    } catch (error) {
+        await caches.delete(CACHE_NAME);
+        throw error;
+    }
+})()));
 self.addEventListener('activate', event => event.waitUntil((async () => {
     const names = await caches.keys();
     await Promise.all(names.filter(name => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME).map(name => caches.delete(name)));
@@ -32,6 +60,7 @@ self.addEventListener('fetch', event => {
 // The page requests activation automatically when it is safe to reload.
 self.addEventListener('message', event => {
     if (event.data?.action === 'activateUpdate') event.waitUntil(self.skipWaiting());
+    if (event.data?.action === 'getUpdateProgress' && installProgress) event.source?.postMessage(installProgress);
 });
 // Web Push event handling uses the SAME service worker as PWA updates/offline support.
 const localNotificationUrl = value => {

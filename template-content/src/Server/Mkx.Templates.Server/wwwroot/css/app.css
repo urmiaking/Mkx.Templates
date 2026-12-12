@@ -2031,6 +2031,33 @@ textarea {
     padding:16px;
     z-index:80
 }
+
+.pwa-update {
+    inset: auto;
+    inset-inline-end: 16px;
+    bottom: max(24px, env(safe-area-inset-bottom));
+    width: min(380px, calc(100% - 32px));
+    z-index: 90;
+    display: grid;
+    gap: 12px;
+    animation: pwa-update-enter 240ms ease-out both;
+}
+.pwa-update-header { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.pwa-update-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; font-size: 26px; color: var(--ui-secondary); background: color-mix(in srgb, var(--ui-secondary) 12%, var(--ui-surface)); }
+.pwa-update-header strong { font-size: 14px; }
+.pwa-update-header p, .pwa-update-detail { margin: 0; font-size: 12px; color: var(--ui-text-secondary); }
+.pwa-update-percent { font-weight: 700; font-size: 15px; color: var(--ui-secondary); }
+.pwa-update progress { appearance: none; width: 100%; height: 7px; border: 0; border-radius: 8px; overflow: hidden; background: var(--ui-border); accent-color: var(--ui-secondary); }
+.pwa-update progress::-webkit-progress-bar { background: var(--ui-border); border-radius: 8px; }
+.pwa-update progress::-webkit-progress-value { background: var(--ui-secondary); border-radius: 8px; transition: width 200ms ease-out; }
+.pwa-update progress::-moz-progress-bar { background: var(--ui-secondary); border-radius: 8px; }
+.pwa-update progress:indeterminate { background: linear-gradient(90deg, var(--ui-border) 30%, var(--ui-secondary) 50%, var(--ui-border) 70%); background-size: 250% 100%; animation: pwa-update-loading 1.4s linear infinite; }
+.pwa-update progress:indeterminate::-webkit-progress-bar { background: transparent; }
+@keyframes pwa-update-enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes pwa-update-loading { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (max-width: 959px) { .pwa-update { bottom: calc(94px + env(safe-area-inset-bottom)); } }
+@media (prefers-reduced-motion: reduce) { .pwa-update, .pwa-update progress:indeterminate { animation: none; } .pwa-update progress::-webkit-progress-value { transition: none; } }
+
 .pwa-btn {
     min-height:44px;
     padding:8px 16px;
