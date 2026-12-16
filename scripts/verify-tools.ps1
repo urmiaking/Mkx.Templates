@@ -14,10 +14,32 @@ function Invoke-Dotnet([string[]]$CommandArgs) {
     if ($LASTEXITCODE -ne 0) { throw "dotnet $($CommandArgs[0]) failed (exit $LASTEXITCODE)." }
 }
 
+function Write-MkxVerificationFailure([string]$Response) {
+    try { $verification = $Response | ConvertFrom-Json -ErrorAction Stop } catch { return }
+    $directory = [IO.Path]::GetFullPath((Join-Path ([IO.Path]::GetTempPath()) 'mkx-verify')) + [IO.Path]::DirectorySeparatorChar
+    $comparison = if ($env:OS -eq 'Windows_NT') { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
+    foreach ($result in @($verification.results | Where-Object { $_.exitCode -ne 0 -and $_.log })) {
+        try { $log = [IO.Path]::GetFullPath($result.log) } catch { continue }
+        if (-not $log.StartsWith($directory, $comparison)) { continue }
+        foreach ($file in @($log, "$log.stderr")) {
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { continue }
+            Write-Host "Tail of $([IO.Path]::GetFileName($file)) for $($result.kind):"
+            Get-Content -LiteralPath $file -Tail 60 | ForEach-Object {
+                Write-Host ('[mkx] ' + $_.Substring(0, [Math]::Min($_.Length, 1200)))
+            }
+        }
+    }
+}
+
 function Invoke-Mkx([string[]]$CommandArgs, [int]$ExpectedExit = 0) {
     $out = & $script:tool @CommandArgs
-    if ($LASTEXITCODE -ne $ExpectedExit) { throw "mkx $($CommandArgs[0]) expected exit $ExpectedExit, got $LASTEXITCODE. $out" }
-    return ($out -join [Environment]::NewLine)
+    $actualExit = $LASTEXITCODE
+    $response = $out -join [Environment]::NewLine
+    if ($actualExit -ne $ExpectedExit) {
+        if ($CommandArgs[0] -eq 'verify') { Write-MkxVerificationFailure $response }
+        throw "mkx $($CommandArgs[0]) expected exit $ExpectedExit, got $actualExit. $response"
+    }
+    return $response
 }
 
 function Assert-True([bool]$Condition,[string]$Message) {
