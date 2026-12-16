@@ -1,44 +1,47 @@
 # Mkx.Templates.Blazor
 
-A .NET 11 Blazor solution template with Persian RTL native Blazor UI, SQL Server, Identity, online-first offline-readable PWA infrastructure and a tested agent-oriented development path. Application source and durable instructions live in `template-content/`.
+Source repository for the [Mkx.Templates.Blazor NuGet template](https://www.nuget.org/packages/Mkx.Templates.Blazor). It generates a .NET 11 Blazor solution with a native Persian RTL interface, SQL Server, ASP.NET Core Identity and policy-based authorization, optional SampleItem CRUD, and an online-first PWA. The template and the developer tool are separate packages.
 
-## Validate the application and package
+**Using the template?** Start with the [installation and first-run guide](NUGET.md). After generation, follow the new solution's [README](template-content/README.md) for SQL, its first administrator, and deployment settings.
+
+## Repository map
+
+| Path | Purpose |
+|---|---|
+| [template-content/](template-content/) | Source of the generated solution, including its own README, [agent guide](template-content/AGENTS.md), and app docs |
+| [Mkx.Templates.Blazor.csproj](Mkx.Templates.Blazor.csproj) | Packages the template and the separate [NuGet README](NUGET.md) |
+| [scripts/verify-template.ps1](scripts/verify-template.ps1) | Release verification for the source, package, and both generated variants |
+| [tools/](tools/README.md) | Optional, independently versioned Mkx CLI for context, verification, guard checks, and scaffolding |
+
+From the generated solution perspective, Server hosts APIs and account pages; Client hosts interactive WebAssembly pages; Shared holds contracts and routes; Core and Sdk hold domain/infrastructure layers; Tests holds integration and browser-behavior checks. See the [architecture guide](template-content/docs/ai/ARCHITECTURE.md) before changing those boundaries. Product branding and sample removal are covered in [project setup](template-content/docs/ai/PROJECT_SETUP.md).
+
+## Develop and verify
+
+Use .NET SDK **11.0.100 or a later .NET 11 feature band**, PowerShell 7, and Node.js **22+** for the complete verification gate. .NET integration tests use in-memory SQLite; no external SQL Server is needed to verify the repository.
+
+For a single application change, work from `template-content/` so its `global.json` selects the correct test runner. Use the narrow checks described in [verification guidance](template-content/docs/ai/VERIFICATION.md). For a template release or packaging change, run this from the repository root:
 
 ```powershell
 ./scripts/verify-template.ps1
 ```
 
-Use .NET SDK 11.0.100 or a later .NET 11 feature band and Node.js 22+. The script builds/tests the source, packs the template, inspects package exclusions, installs into an isolated template hive, then generates and builds/tests `Acme.Starter` with the sample and `Acme.Minimal` without it. It never changes your normal template installation.
+It builds and tests the source, packs and inspects the .nupkg, then installs it into an isolated template hive and builds/tests both a default project and one with `--IncludeSample false`. Use that gate instead of repeating its pack/build/test steps.
 
-## Package and install
-
-```powershell
-dotnet pack Mkx.Templates.Blazor.csproj -c Release
-dotnet new install bin/Release/Mkx.Templates.Blazor.2.0.32.nupkg
-```
-
-For editable local installation, use `dotnet new install ./template-content`.
-
-## Generate
+For a **pack-only** investigation without changing your normal template registration:
 
 ```powershell
-dotnet new mkx-blazor -n MyCompany.MyProject -o MyCompany.MyProject
+$work = Join-Path ([IO.Path]::GetTempPath()) ("mkx-local-" + [guid]::NewGuid().ToString("N"))
+dotnet pack Mkx.Templates.Blazor.csproj -c Release -o $work
+$package = Get-ChildItem -LiteralPath $work -Filter 'Mkx.Templates.Blazor.*.nupkg' | Select-Object -First 1
+$hive = Join-Path $work 'hive'
+dotnet new install $package.FullName --debug:custom-hive $hive
+dotnet new mkx-blazor -n Acme.Starter -o (Join-Path $work 'Acme.Starter') --debug:custom-hive $hive --no-update-check
 ```
 
-The tested `SampleItem` CRUD reference is included by default. For a product without the demonstration feature:
+The project file holds the fallback version for local packages. CI supplies the actual release number; don't copy a local .nupkg filename into consumer instructions.
 
-```powershell
-dotnet new mkx-blazor -n MyCompany.MyProject -o MyCompany.MyProject --IncludeSample false
-```
+## Releases
 
-Both variants retain the test project and shared offline PWA infrastructure, including the full WASM app shell, explicit GET caching, connection status and update progress. Read the generated docs/ai/OFFLINE.md for Agent guidance and product-specific cache policy. Agents setting up a new product must replace the default application icons and branding; see the generated `docs/ai/PROJECT_SETUP.md`.
-
-`-o` explicitly selects the output directory. The generated solution has six numbered folders: Server, Client, Shared, Core, Sdk and Tests (13 projects). It includes its own README, agent guide, package versions, EF tool manifest and optional local SQL compose configuration. Follow the generated README to configure database and first administrator secrets; no fixed administrator credentials ship with the template.
-
-Pushes to `master` run template verification and publish `2.0.<workflow-run-number>` to NuGet after verification succeeds. The packaging project supplies version `2.0.32` for local builds. Pull requests run verification without publishing.
-
-NuGet Trusted Publishing authorizes `urmiaking/Mkx.Templates`, `publish.yml` and the `production` environment for the package owner `mskhodadadi`. The publish job exchanges a GitHub OIDC token for a short-lived NuGet key.
-
-## Optional maintainer tooling
-
-[Mkx.Tools](tools/README.md) is a separate, opt-in SDK tool for verification, feature scaffolding, architecture checks and bounded agent context. It has independent releases and is not part of generated application runtime or the template package.
+- Pull requests run [template verification](.github/workflows/verify.yml). Relevant changes also run [developer-tool verification](.github/workflows/verify-tools.yml), which tests the packaged CLI, not just its source.
+- Pushes to `master` trigger [template publishing](.github/workflows/publish.yml). It verifies first, then publishes `2.0.<workflow-run-number>` to NuGet using Trusted Publishing in the `production` environment. The published version is visible on the [template package page](https://www.nuget.org/packages/Mkx.Templates.Blazor).
+- **Mkx.Tools** is opt-in and never ships inside a generated application. Its [independent release workflow](.github/workflows/publish-tools.yml) runs on matching `mkx-tools-v<version>` tags; merging to `master` alone does not publish the CLI. See the [tool maintainer guide](tools/README.md).

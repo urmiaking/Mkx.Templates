@@ -2,15 +2,16 @@
 
 Optional developer CLI for .NET 11 Mkx Blazor solutions. It is a separately versioned NuGet .NET tool; it is not part of the template package, the generated solution, or application runtime. The current tool supports version 1 of the optional mkx.project.json contract. Existing projects may use inferred roles without adding a contract. Run from a trusted local checkout.
 
-## Install / use
+## Install or build locally
 
-After the package is published to your feed, prefer a pinned local tool manifest. These are deliberate setup commands, not actions performed by the template.
+The [consumer quickstart](NUGET.md) is the README displayed by a published Mkx.Tools package. In a generated project, keep its existing `dotnet-tools.json` manifest (including the EF tool). After Mkx.Tools is available in your feed, install or pin it explicitly:
 
-    dotnet new tool-manifest
     dotnet tool install Mkx.Tools --local --version 0.1.0
     dotnet tool run mkx -- doctor --json
 
-From this repository, use dotnet run --project tools/Mkx.Tools -- doctor, or pack into an isolated local source with scripts/verify-tools.ps1. A global install is optional. The application never restores, installs, launches, or updates this tool. Independent publishing is wired for mkx-tools-vMAJOR.MINOR.PATCH tags, which must match the package version. Configure a NuGet trusted publisher for publish-tools.yml before the first publication.
+Run dotnet new tool-manifest only if the project has no local manifest yet. From this repository, use dotnet run --project tools/Mkx.Tools -- doctor, or use scripts/verify-tools.ps1 to pack the CLI and test it against an isolated feed and local manifest. The generated app never installs, launches or updates this tool.
+
+Tool publication is independent of the template. The [publish workflow](../.github/workflows/publish-tools.yml) responds to mkx-tools-vMAJOR.MINOR.PATCH tags matching the Version in Mkx.Tools.csproj, and verifies before publishing. Set up NuGet Trusted Publishing for this workflow before the first public package. Merging to master alone publishes the template, not Mkx.Tools.
 
 ## Verify only what is justified
 

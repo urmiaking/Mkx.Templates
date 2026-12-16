@@ -1,70 +1,80 @@
 # Mkx.Templates
 
-.NET 11 Blazor template with a Persian RTL interface, native Blazor components, SQL Server, Identity, policies and a tested CRUD reference. Start agent work at [AGENTS.md](AGENTS.md). The solution contains 12 application/SDK projects and one executable test project.
+A .NET 11 Blazor application starter with Persian RTL UI, SQL Server, ASP.NET Core Identity, permission policies and an optional CRUD reference. Start work on a feature at [AGENTS.md](AGENTS.md). This README covers running and configuring **this generated application**.
 
-## Prerequisites
+## Run locally
 
-Install .NET SDK 11.0.100 or a later .NET 11 feature band, as selected by `global.json`. Node.js 22+ runs the dependency-free PWA tests. SQL Server is required to run the application; integration tests use isolated in-memory SQLite and need no external database. Optional local SQL setup requires Docker with Linux containers.
+You need .NET SDK **11.0.100 or a later .NET 11 feature band** and a SQL Server database. The PowerShell examples use PowerShell 7. Node.js 22+ is only needed for the browser-behavior test suite. You do not need an external SQL Server to run the integration tests: they use isolated SQLite.
 
-## Local start
+### 1. Connect to SQL Server
 
-From this generated directory:
+The app reads `ConnectionStrings:Mkx.Templates`. Generation substitutes the project name in both the connection key and database name, and gives the server its own `UserSecretsId`.
+
+- **Local Windows SQL Server:** The connection in `src/Server/Mkx.Templates.Server/appsettings.json` already targets the local default instance with integrated authentication. Use it unchanged if that is your setup.
+- **Local Docker SQL Server:** Copy `.env.example` to `.env`, set your own strong `MSSQL_SA_PASSWORD`, and start the development-only SQL Server container:
+
+  ```powershell
+  Copy-Item .env.example .env
+  # Edit .env before running the next command.
+  docker compose up -d --wait
+  ```
+
+  Set the local connection for the server project, replacing `YOUR_SQL_PASSWORD` with the password you configured:
+
+  ```powershell
+  $server = 'src/Server/Mkx.Templates.Server'
+  dotnet user-secrets set 'ConnectionStrings:Mkx.Templates' 'Server=127.0.0.1,14333;Database=Mkx.Templates;User ID=sa;Password=YOUR_SQL_PASSWORD;TrustServerCertificate=True' --project $server
+  ```
+
+- **Another instance:** Supply its own server, database and authentication in that same connection key. Do not commit passwords or `.env`. The example's `sa` login and trust settings are for loopback development only.
+
+### 2. Start the host
+
+From the solution root:
 
 ```powershell
-dotnet tool restore
-dotnet restore Mkx.Templates.slnx
 dotnet dev-certs https --trust
-```
-
-Windows with a local SQL Server instance can use the password-free integrated-security connection in `src/Server/Mkx.Templates.Server/appsettings.json`; no user-secret is required for that setup. The connection key and database name are `Mkx.Templates`. When creating a project with `-n Acme.Starter`, both become `Acme.Starter`, and a new UserSecretsId is generated. For other installations, edit that connection or optionally override `ConnectionStrings:Mkx.Templates` with user-secrets in Development:
-
-```powershell
-$server = 'src/Server/Mkx.Templates.Server'
-dotnet user-secrets set 'ConnectionStrings:Mkx.Templates' 'Server=127.0.0.1,14333;Database=Mkx.Templates;User ID=sa;Password=YOUR_SQL_PASSWORD;TrustServerCertificate=true' --project $server
-```
-
-The SQL password must be your own. For the optional container, copy `.env.example` to `.env`, fill its password, then run `docker compose up -d --wait`. The port binds to localhost. SQL Developer is for development; choose appropriate licensing and credentials for deployment. Keep `.env` out of source control.
-
-For ordinary local execution, use the Development launch profile:
-
-```powershell
 dotnet run --project src/Server/Mkx.Templates.Server --launch-profile Server
 ```
 
-Running without a launch profile or running the published DLL defaults to Production, which does not automatically apply migrations or load user-secrets. The base local connection still works when SQL Server is available.
+Open the HTTPS URL printed by the host. The `Server` profile uses Development, loads user-secrets, applies pending migrations and seeds the built-in roles and policies. Without this profile or an environment override, a published app defaults to Production and does not automatically load user-secrets, migrate, or seed.
 
-There is no preconfigured administrator or fixed password. To bootstrap your first administrator:
+### First administrator
+
+Local login is available, but local registration is off by default and there are **no seeded credentials**. Set up your account with a unique username and a strong passphrase. If the host is already running, stop it before these steps:
 
 ```powershell
 $server = 'src/Server/Mkx.Templates.Server'
-$adminPassword = Read-Host 'Choose an administrator passphrase (at least 8 characters)' -MaskInput
+$adminPassword = Read-Host 'Choose a local administrator passphrase (8+ characters)' -MaskInput
 dotnet user-secrets set 'BootstrapAdmin:Enabled' 'true' --project $server
 dotnet user-secrets set 'BootstrapAdmin:Username' 'your-admin-name' --project $server
 dotnet user-secrets set 'BootstrapAdmin:Password' $adminPassword --project $server
 $adminPassword = $null
-dotnet run --project $server
+dotnet run --project $server --launch-profile Server
 ```
 
-Use the HTTPS URL printed by the launch profile. Development applies pending migrations and seeds built-in role policies. Bootstrap is opt-in and creates an account only when the configured username does not exist. After the first start, set `BootstrapAdmin:Enabled=false` and remove `BootstrapAdmin:Password` from secrets. Identity validates the password; invalid credentials stop seeding with a clear startup error.
-
-## Verify and extend
+Bootstrap creates an administrator only if that username does not already exist. Identity validates the credentials; an invalid passphrase stops the bootstrap with an error. Once you have verified you can sign in, turn off bootstrap and remove the saved bootstrap password. This doesn't delete the account:
 
 ```powershell
-./scripts/verify.ps1
+dotnet user-secrets set 'BootstrapAdmin:Enabled' 'false' --project $server
+dotnet user-secrets remove 'BootstrapAdmin:Password' --project $server
 ```
 
-This builds Release, executes .NET tests, fails when no tests run, and runs Node tests for PWA, Web Push, OTP, appearance, startup and CAPTCHA. From the generated root, `dotnet build Mkx.Templates.slnx` and `dotnet test --solution Mkx.Templates.slnx` are the quick checks. `global.json` selects Microsoft.Testing.Platform for xUnit package 4.x; VSTest runner options such as `--logger` do not apply. The reference starts at `src/Client/Mkx.Templates.Client/Pages/SampleItems.razor` and is mapped in [DEVELOPMENT_GUIDE.md](docs/ai/DEVELOPMENT_GUIDE.md).
+## Make it yours
 
-## Production configuration
+- Follow [product setup](docs/ai/PROJECT_SETUP.md) to replace the title, brand mark, favicon and PWA icons.
+- If the `SampleItem` reference was included at generation, sign in and open `/sample-items` to see a complete domain, persistence, API, UI and test example. The [development guide](docs/ai/DEVELOPMENT_GUIDE.md) maps the layers. A solution generated without the sample keeps the shared infrastructure and general regression tests.
+- Run `dotnet tool restore` in the solution root to restore the local tools in `dotnet-tools.json` before using the pinned `dotnet ef` commands in the [tools guide](docs/ai/TOOLS.md).
+- The UI ships with local Vazirmatn and IRANSans fallback, light/dark palettes, responsive navigation and reduced-motion support. Vazirmatn's SIL OFL license is at `src/Server/Mkx.Templates.Server/wwwroot/fonts/vazir/OFL.txt`.
 
-Override the local SQL connection for the deployment host, using `ConnectionStrings:Mkx.Templates` in your deployment configuration or the environment variable `ConnectionStrings__Mkx.Templates`. User-secrets are loaded automatically only in Development. Configure TLS and trusted reverse proxies. Production defaults disable automatic migrations and seeding; SQL logging/UI is enabled by default. Apply a reviewed migration script/bundle with deployment credentials before starting the application. `/health/live` checks the host; `/health/ready` checks database connectivity and pending migrations. Use [OPERATIONS.md](docs/ai/OPERATIONS.md) for deployment, SMS, feature flags and optional integrations.
+## Verify changes
 
-PWA registration is controlled by `Features:Pwa`. ReadOnly mode (default) precaches the normal Blazor WASM workspace and automatically retains explicitly approved GET data in encrypted session-bound IndexedDB. The avatar shows connectivity; all writes remain online-only. Development registration is opt-in via Features:PwaInDevelopment. See [OFFLINE.md](docs/ai/OFFLINE.md) for configuration, feature policies and acceptance. An updated worker activates automatically when the current page is safe to reload. Dirty editors defer the update and reload until changes are resolved. The UI defaults to opaque surfaces on phones and automatically respects the operating system reduced-motion preference.
+For a complete Release check, run `pwsh -File ./scripts/verify.ps1` from the solution root. It builds once, checks actual .NET test execution, and runs the dependency-free Node suites. For an isolated edit, choose the focused checks in [VERIFICATION.md](docs/ai/VERIFICATION.md). The solution's `global.json` selects Microsoft.Testing.Platform; VSTest options such as `--logger` are not applicable.
 
-The workspace uses local Vazirmatn with IRANSans as fallback. Its light theme follows the navy/teal reference; dark mode uses charcoal surfaces and saturated jade accents. The fixed desktop sidebar, mobile central action, full-height notification panel and centered authentication card share the same tokens. `UiOtpField` provides the reference’s six-cell presentation for recovery, phone verification and authenticator setup. Vazirmatn’s SIL OFL license is bundled under `wwwroot/fonts/vazir/OFL.txt`.
+## Prepare for deployment
 
-Open **لاگ‌های سامانه** in the administrator workspace (`/logs`) to browse SQL-backed Serilog events as they are persisted, filter by time and severity, and copy event details as JSON. SQL logging is enabled by default (`Logging:UseSqlStore=true`). Setting the flag to false disables the SQL log store.
+Set the SQL connection via deployment configuration or `ConnectionStrings__Mkx.Templates`, configure TLS and trusted reverse proxies, and apply a reviewed migration script or bundle before starting the app. Production doesn't migrate or seed at startup by default. `/health/live` checks the host; `/health/ready` checks SQL connectivity and pending migrations.
 
-## Product setup
+The PWA's offline mode caches only approved reads; writes stay online. Development registration is opt-in via `Features:PwaInDevelopment`. Safe updates wait for dirty editors, then apply and reload once. See [OFFLINE.md](docs/ai/OFFLINE.md) for the app-shell and cache policy.
 
-The optional CRUD reference is named `SampleItem` and appears at `/sample-items`. The template includes it by default; `--IncludeSample false` omits it during project generation while preserving the test project and shared infrastructure. Follow [PROJECT_SETUP.md](docs/ai/PROJECT_SETUP.md) to replace the default favicon, PWA icons and visible branding when starting a product.
+SQL logging is on by default. An administrator can browse persisted events at `/logs`; use `Logging:UseSqlStore=false` to disable that store. See [OPERATIONS.md](docs/ai/OPERATIONS.md) for startup settings, SMS, logging, and other optional integrations.

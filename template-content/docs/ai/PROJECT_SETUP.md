@@ -2,6 +2,8 @@
 
 The template provides infrastructure and a tested development reference. Its default identity is a placeholder: when an agent creates a new product, replacing the default application icon is part of completing project setup.
 
+For SQL Server configuration and first sign-in, start with the generated [application README](../../README.md). Use this guide after the local host is running.
+
 ## Product identity
 
 - Choose a product-specific mark from the user's brief or supplied assets. If no asset is supplied, create a simple original mark appropriate to the product; do not keep the template's grid mark or invent a third-party logo.

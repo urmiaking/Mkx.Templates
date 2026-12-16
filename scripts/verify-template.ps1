@@ -7,11 +7,12 @@ $hive = Join-Path $verification "hive"
 $generated = Join-Path $verification "Acme.Starter"
 $minimal = Join-Path $verification "Acme.Minimal"
 function Assert-GeneratedBoundary([string]$Directory) {
+    if (-not (Test-Path -LiteralPath (Join-Path $Directory 'dotnet-tools.json'))) { throw 'Generated solution lost its local EF tool manifest.' }
     $contract = Join-Path $Directory 'mkx.project.json'
     if (-not (Test-Path -LiteralPath $contract)) { throw 'Missing optional tool contract.' }
     $data = Get-Content -LiteralPath $contract -Raw | ConvertFrom-Json
     if ($data.template -cne 'Mkx.Templates.Blazor' -or $data.schemaVersion -ne 1) { throw 'Template provenance was rewritten during generation.' }
-    foreach ($forbidden in @('ROADMAP.md','tools','benchmarks','.github','scripts/verify-tools.ps1')) {
+    foreach ($forbidden in @('ROADMAP.md','NUGET.md','tools','benchmarks','.github','scripts/verify-tools.ps1')) {
         if (Test-Path -LiteralPath (Join-Path $Directory $forbidden)) { throw "Maintainer-only artifact leaked into generated application: $forbidden" }
     }
 }
@@ -22,13 +23,14 @@ try {
     dotnet pack Mkx.Templates.Blazor.csproj -c $Configuration -o $packageOutput
     if ($LASTEXITCODE -ne 0) { throw "Packing failed." }
     $package = Get-ChildItem -LiteralPath $packageOutput -Filter *.nupkg | Select-Object -First 1
+    & ./scripts/verify-package-readme.ps1 -Package $package.FullName -PackageId 'Mkx.Templates.Blazor' -ReadmeSource './NUGET.md' -EntryPoint 'dotnet new install Mkx.Templates.Blazor'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [IO.Compression.ZipFile]::OpenRead($package.FullName)
     try {
         $entries = @($zip.Entries | ForEach-Object FullName)
-        $forbidden = $entries | Where-Object { $_ -match '/(bin|obj|TestResults|node_modules|artifacts|\.vs|\.git)/|/(appsettings\.Local\.json|\.env)$|\.(user|pfx|log)$|/\.env\.(?!example$)' -or $_ -match '^content/(ROADMAP\.md|tools/|benchmarks/|\.github/|scripts/verify-tools\.ps1)' }
+        $forbidden = $entries | Where-Object { $_ -match '/(bin|obj|TestResults|node_modules|artifacts|\.vs|\.git)/|/(appsettings\.Local\.json|\.env)$|\.(user|pfx|log)$|/\.env\.(?!example$)' -or $_ -match '^content/(ROADMAP\.md|NUGET\.md|tools/|benchmarks/|\.github/|scripts/verify-tools\.ps1)' }
         if ($forbidden) { throw "Unexpected package entries: $($forbidden -join ', ')" }
-        foreach ($required in @('content/AGENTS.md','content/mkx.project.json','content/docs/ai/AUDIT_TRAIL.md','content/docs/ai/OFFLINE.md','content/Tests/browser/offline-store.test.mjs','content/src/Server/Mkx.Templates.Server/wwwroot/js/offline-config.js','content/src/Server/Mkx.Templates.Server/wwwroot/js/offline-store.js','content/src/Server/Mkx.Templates.Server/wwwroot/js/offline-client.js','content/README.md','content/Directory.Packages.props','content/.env.example','content/scripts/verify.ps1','content/src/Server/Mkx.Templates.Server/wwwroot/fonts/IRANSANS/IRANSANS-font-face.css','content/src/Server/Mkx.Templates.Server/wwwroot/fonts/IRANSANS/woff2/IRANSansWeb(FaNum)_Medium.woff2','content/src/Server/Mkx.Templates.Server/wwwroot/fonts/Google/google-fonts.css')) {
+        foreach ($required in @('content/AGENTS.md','content/mkx.project.json','content/docs/ai/AUDIT_TRAIL.md','content/docs/ai/OFFLINE.md','content/Tests/browser/offline-store.test.mjs','content/src/Server/Mkx.Templates.Server/wwwroot/js/offline-config.js','content/src/Server/Mkx.Templates.Server/wwwroot/js/offline-store.js','content/src/Server/Mkx.Templates.Server/wwwroot/js/offline-client.js','content/README.md','content/dotnet-tools.json','content/Directory.Packages.props','content/.env.example','content/scripts/verify.ps1','content/src/Server/Mkx.Templates.Server/wwwroot/fonts/IRANSANS/IRANSANS-font-face.css','content/src/Server/Mkx.Templates.Server/wwwroot/fonts/IRANSANS/woff2/IRANSansWeb(FaNum)_Medium.woff2','content/src/Server/Mkx.Templates.Server/wwwroot/fonts/Google/google-fonts.css')) {
             if ($required -notin $entries) { throw "Package is missing $required" }
         }
         foreach ($settings in $zip.Entries | Where-Object { $_.FullName -match '/appsettings(?:\.[^/]+)?\.json$' }) {

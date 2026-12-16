@@ -12,11 +12,12 @@
     <Authors>Mkx</Authors>
     <Description>Optional local developer tooling for Mkx-generated solutions: verification, feature scaffolding, and agent context.</Description>
     <PackageTags>mkx;dotnet-tool;blazor;developer-tooling</PackageTags>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReadmeFile>NUGET.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/urmiaking/Mkx.Templates/tree/master/tools</PackageProjectUrl>
     <RepositoryUrl>https://github.com/urmiaking/Mkx.Templates</RepositoryUrl>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Mkx.Tools.Tests" />
-    <None Include="../README.md" Pack="true" PackagePath="/" />
+    <None Include="../NUGET.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 </Project>

@@ -33,6 +33,7 @@ try {
     $version = [string]$project.Project.PropertyGroup.Version
     $package = Join-Path $feed "Mkx.Tools.$version.nupkg"
     Assert-True (Test-Path -LiteralPath $package) "Tool package not found."
+    & ./scripts/verify-package-readme.ps1 -Package $package -PackageId 'Mkx.Tools' -ReadmeSource './tools/NUGET.md' -EntryPoint 'dotnet tool install Mkx.Tools --local'
     [IO.File]::WriteAllText($nuget, '<?xml version="1.0"?><configuration><packageSources><clear/><add key="fixture" value="' + [Security.SecurityElement]::Escape($feed) + '"/></packageSources></configuration>')
     Invoke-Dotnet @("tool","install","Mkx.Tools","--version",$version,"--tool-path",$toolBin,"--configfile",$nuget)
     $script:tool = Join-Path $toolBin $(if ($env:OS -eq 'Windows_NT') { 'mkx.exe' } else { 'mkx' })
@@ -73,7 +74,7 @@ try {
             $target = Join-Path $work $case.Name
             $spec = Join-Path $root ("tools/samples/" + $case.Spec)
             Invoke-Dotnet @("new","mkx-blazor","-n",$case.Name,"-o",$target,"--IncludeSample",$case.Sample,"--debug:custom-hive",$hive,"--no-update-check")
-            foreach ($excluded in @("ROADMAP.md","tools","benchmarks","scripts/verify-tools.ps1")) {
+            foreach ($excluded in @("ROADMAP.md","NUGET.md","tools","benchmarks","scripts/verify-tools.ps1")) {
                 Assert-True (-not (Test-Path -LiteralPath (Join-Path $target $excluded))) "Generated project leaked $excluded."
             }
             $invoke = @("scaffold","--root",$target,"--spec",$spec,"--json")
