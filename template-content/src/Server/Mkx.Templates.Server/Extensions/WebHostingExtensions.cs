@@ -81,6 +81,7 @@ public static class WebHostingExtensions
             app.MapGet("/serilog-ui", () => Results.Redirect(ClientRoutes.Logs.Index))
                 .RequireAuthorization(policy => policy.RequireRole(BuiltinRoles.Administrators));
 
+            app.MapOperationsDemo();
             app.MapControllers();
             app.MapHub<SystemLogHub>(ApiRoutes.Logs.Live, options => options.CloseOnAuthenticationExpiration = true);
             app.MapHub<AuditTrailHub>(ApiRoutes.AuditTrail.Live, options => options.CloseOnAuthenticationExpiration = true);

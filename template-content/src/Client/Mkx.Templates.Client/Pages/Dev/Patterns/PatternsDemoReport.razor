@@ -1,0 +1,179 @@
+@using System.Globalization
+@using static Mkx.Templates.Client.Pages.Dev.Patterns.OperationsDemoData
+
+<div class="ops-page ops-report">
+    <header class="ops-intro">
+        <div><h2>عملکرد تأمین</h2><p>روند ثبت، وضعیت تحویل و درخواست‌هایی که به پیگیری نیاز دارند.</p></div>
+        <UiPrintPreview Title="گزارش عملکرد تأمین">
+            <h2>گزارش عملکرد تأمین</h2><p>@ScopeText · @Number(_filtered.Length) درخواست</p>
+            <table><thead><tr><th scope="col">وضعیت</th><th scope="col">تعداد</th></tr></thead>
+            <tbody>@foreach(var state in States) { <tr><th scope="row">@Label(state)</th><td>@Number(Count(state))</td></tr> }</tbody></table>
+            <h3>ریز داده انتخاب‌شده</h3>
+            <table><thead><tr><th scope="col">درخواست</th><th scope="col">محل</th><th scope="col">وضعیت</th></tr></thead>
+            <tbody>@foreach(var row in Details.Take(20)) { <tr><td dir="ltr">@row.Number</td><td>@row.Unit</td><td>@Label(row.State)</td></tr> }</tbody></table>
+            @if (Details.Length > 20) { <p>نسخه نمونه چاپ، ۲۰ ردیف اول را نمایش می‌دهد.</p> }
+        </UiPrintPreview>
+    </header>
+
+    <section class="ops-card ops-card-pad ops-report-filters" aria-label="فیلتر گزارش">
+        <div class="ops-report-period"><span class="ops-meta">بازه گزارش</span>
+            <UiTabs T="int" Label="بازه گزارش" Items="@Periods" Value="@_days" ValueChanged="ChangePeriod" />
+        </div>
+        <UiSelect T="string" Label="محل تحویل" Placeholder="همه محل‌ها" @bind-Value="_unit" @bind-Value:after="Rebuild">
+            @foreach (var unit in Units) { <UiSelectItem T="string" Value="@unit">@unit</UiSelectItem> }
+        </UiSelect>
+        <p class="ops-meta">@ScopeText <span>مبنای زمان: تاریخ ثبت درخواست</span></p>
+    </section>
+
+    <section class="ops-report-metrics" aria-label="شاخص‌های عملکرد">
+        <UiMetricCard Icon="list" Label="کل درخواست‌ها" Value="@Number(_filtered.Length)" Selected="@(_selectedState is null && _selectedBucket is null)" OnClick="ShowAll" />
+        <UiMetricCard Icon="clock" Label="منتظر تأیید" Tone="warning" Value="@Number(Count(OpsState.Approval))" Selected="@(_selectedState == OpsState.Approval)" OnClick="() => SelectState(OpsState.Approval)" />
+        <UiMetricCard Icon="briefcase" Label="در حال تأمین" Tone="info" Value="@Number(Count(OpsState.Supply))" Selected="@(_selectedState == OpsState.Supply)" OnClick="() => SelectState(OpsState.Supply)" />
+        <UiMetricCard Icon="check-circle" Label="تحویل‌شده" Tone="success" Value="@Number(Count(OpsState.Delivered))" Selected="@(_selectedState == OpsState.Delivered)" OnClick="() => SelectState(OpsState.Delivered)" />
+    </section>
+
+    <div class="ops-report-charts">
+        <section class="ops-card ops-card-pad ops-report-chart" aria-labelledby="ops-trend-title">
+            <div class="ops-section-line">
+                <header class="ops-card-title"><span class="ops-section-icon"><UiIcon Icon="chart-bar" /></span>
+                    <div><h3 id="ops-trend-title">روند درخواست‌ها</h3><p>هر ستون را برای ریز درخواست‌های همان تاریخ انتخاب کنید.</p></div>
+                </header>
+                <div class="ops-trend-legend"><span><i></i>ثبت‌شده</span><span><i></i>تحویل‌شده</span></div>
+            </div>
+            @if (_filtered.Length == 0)
+            { <UiEmptyState Title="داده‌ای برای این بازه نیست" Description="محل یا بازه دیگری انتخاب کنید." /> }
+            else
+            {
+                <div class="ops-plot" style="@($"--buckets:{_buckets.Length}")">
+                    <div class="ops-plot-scale" aria-hidden="true">@for(var n = 4; n >= 0; n--) { <span>@Number(_max / 4 * n)</span> }</div>
+                    <div class="ops-plot-bars" role="group" aria-label="گروه‌های زمانی">
+                        @foreach (var point in _buckets)
+                        {
+                            <button type="button" class="ops-plot-column" aria-pressed="@(_selectedBucket?.Start == point.Start ? "true" : "false")"
+                                    aria-label="@($"{point.Short}، {Number(point.Count)} درخواست، {Number(point.Complete)} تحویل‌شده")"
+                                    @key="point.Start" @onclick="() => SelectPeriod(point)">
+                                <span class="ops-plot-pair" aria-hidden="true">
+                                    <span class="ops-bar-total" style="@Height(point.Count)"></span>
+                                    <span class="ops-bar-complete" style="@Height(point.Complete)"></span>
+                                </span>
+                                <small aria-hidden="true">@point.Short</small>
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
+        </section>
+
+        <section class="ops-card ops-card-pad ops-report-chart" aria-labelledby="ops-mix-title">
+            <header class="ops-card-title"><span class="ops-section-icon"><UiIcon Icon="list" /></span>
+                <div><h3 id="ops-mix-title">ترکیب وضعیت‌ها</h3><p>سهم هر وضعیت از نتیجه فیلترشده</p></div>
+            </header>
+            <div class="ops-mix">
+                <div class="ops-ring" style="@RingStyle"><span><strong>@Number(_filtered.Length)</strong><small>کل درخواست</small></span></div>
+                <ul class="ops-report-legend">
+                    @foreach (var state in States)
+                    {
+                        <li><button type="button" aria-pressed="@(_selectedState == state ? "true" : "false")" @onclick="() => SelectState(state)">
+                            <span class="ops-dot" style="@($"--dot:{Color(state)}")" aria-hidden="true"></span>
+                            <span>@Label(state)</span><strong>@Number(Count(state))</strong></button>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </section>
+    </div>
+
+    <section class="ops-card ops-card-pad ops-report-details" aria-labelledby="ops-detail-title">
+        <div class="ops-section-line">
+            <header class="ops-card-title"><span class="ops-section-icon"><UiIcon Icon="search" /></span>
+                <div><h3 id="ops-detail-title" aria-live="polite">@DetailsTitle</h3><p>@Number(Details.Length) درخواست در این انتخاب</p></div>
+            </header>
+            @if (_selectedState is not null || _selectedBucket is not null)
+            {
+                <UiButton Variant="Variant.Outlined" OnClick="ShowAll">پاک‌کردن انتخاب نمودار</UiButton>
+            }
+        </div>
+        @if (Details.Length == 0)
+        {
+            <UiEmptyState Title="درخواستی در این بخش نیست" Description="وضعیت یا ستون دیگری انتخاب کنید." />
+        }
+        else
+        {
+            <div class="ops-report-table-wrap">
+                <table class="ops-report-table">
+                    <thead><tr><th scope="col">درخواست</th><th scope="col">محل تحویل</th><th scope="col">زمان ثبت</th><th scope="col">وضعیت</th></tr></thead>
+                    <tbody>@foreach (var row in Details.Take(_rows))
+                    {
+                        <tr @key="row.Number"><th scope="row"><span>@row.Item</span><small dir="ltr">@row.Number</small></th>
+                            <td>@row.Unit</td><td>@Date(row.Day)</td>
+                            <td><span class="ops-state" data-tone="@Tone(row.State)">@Label(row.State)</span></td>
+                        </tr>
+                    }</tbody>
+                </table>
+            </div>
+            @if (Details.Length > _rows)
+            {
+                <UiButton Variant="Variant.Text" EndIcon="expand" OnClick="More">نمایش درخواست‌های بیشتر</UiButton>
+            }
+        }
+    </section>
+</div>
+
+@code {
+    private sealed record Bucket(DateOnly Start, DateOnly End, string Short, int Count, int Complete);
+    private static readonly UiOption<int>[] Periods = [new(7, "۷ روز"), new(14, "۱۴ روز"), new(30, "۳۰ روز")];
+    private int _days = 7, _max = 4, _rows = 6;
+    private string _unit = "";
+    private string RingStyle = "";
+    private OpsOrder[] _filtered = [], Details = [];
+    private Bucket[] _buckets = [];
+    private Dictionary<OpsState, int> _counts = [];
+    private OpsState? _selectedState;
+    private Bucket? _selectedBucket;
+    private string ScopeText => $"{Date(Today.AddDays(1 - _days), year: true)} تا {Date(Today, year: true)} · {(_unit.Length == 0 ? "همه محل‌ها" : _unit)}";
+    private string DetailsTitle => _selectedState is { } state ? $"ریز درخواست‌های {Label(state)}"
+        : _selectedBucket is { } b ? $"درخواست‌های {b.Short}" : "درخواست‌های این بازه";
+    private int Count(OpsState state) => _counts.GetValueOrDefault(state);
+    private string Height(int value) => $"--bar-height:{(100d * value / _max).ToString("0.###", CultureInfo.InvariantCulture)}%";
+    private static string Color(OpsState state) => state switch
+    {
+        OpsState.Approval => "#b66b23", OpsState.Supply => "#326faa", OpsState.Ready => "#6a66aa",
+        OpsState.Delivered => "#24886a", _ => "#8495a7"
+    };
+
+    protected override void OnInitialized() => Rebuild();
+    private void ChangePeriod(int days) { _days = days; Rebuild(); }
+    private void Rebuild()
+    {
+        var first = Today.AddDays(1 - _days);
+        _filtered = Orders.Where(x => x.Day >= first && (_unit.Length == 0 || x.Unit == _unit)).ToArray();
+        _counts = _filtered.GroupBy(x => x.State).ToDictionary(g => g.Key, g => g.Count());
+        var width = _days <= 7 ? 1 : _days == 14 ? 2 : 5;
+        var buckets = new List<Bucket>();
+        for (var date = first; date <= Today; date = date.AddDays(width))
+        {
+            var end = date.AddDays(width - 1);
+            if (end > Today) end = Today;
+            var items = _filtered.Where(x => x.Day >= date && x.Day <= end).ToArray();
+            buckets.Add(new(date, end, Date(date), items.Length, items.Count(x => x.State == OpsState.Delivered)));
+        }
+        _buckets = buckets.ToArray();
+        _max = Math.Max(4, (_buckets.Max(x => x.Count) + 3) / 4 * 4);
+        var cursor = 0d;
+        var stops = new List<string>();
+        foreach (var state in States.Where(state => Count(state) > 0))
+        {
+            var end = cursor + 100d * Count(state) / _filtered.Length;
+            stops.Add($"{Color(state)} {Percent(cursor)} {Percent(end)}");
+            cursor = end;
+        }
+        RingStyle = stops.Count == 0 ? "" : "--ring:conic-gradient(" + string.Join(",", stops) + ")";
+        ShowAll();
+    }
+
+    private static string Percent(double value) => value.ToString("0.###", CultureInfo.InvariantCulture) + "%";
+    private void ShowAll() { _selectedState = null; _selectedBucket = null; _rows = 6; Details = _filtered; }
+    private void SelectState(OpsState state) { _selectedState = state; _selectedBucket = null; _rows = 6; Details = _filtered.Where(x => x.State == state).ToArray(); }
+    private void SelectPeriod(Bucket b) { _selectedState = null; _selectedBucket = b; _rows = 6; Details = _filtered.Where(x => x.Day >= b.Start && x.Day <= b.End).ToArray(); }
+    private void More() => _rows += 8;
+}

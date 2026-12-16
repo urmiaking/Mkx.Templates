@@ -1,0 +1,30 @@
+.adaptive-tree { min-inline-size:0; }
+.adaptive-tree__rows { display:grid; gap:2px; margin:0; padding:0; list-style:none; }
+.adaptive-tree__row { min-inline-size:0; position:relative; padding-inline-start:calc(var(--tree-indent) * .82rem); }
+.adaptive-tree__row[data-depth]:not([data-depth="1"])::before {
+    content:""; position:absolute; pointer-events:none; inset-block:0; inset-inline-start:calc(var(--tree-indent) * .82rem - .38rem);
+    border-inline-start:1px solid var(--ui-border);
+}
+.adaptive-tree__line {
+    display:grid; grid-template-columns:1.9rem minmax(0,1fr); align-items:center; min-inline-size:0;
+    border:1px solid transparent; border-radius:9px; color:var(--ui-text);
+}
+.adaptive-tree__line:is(:hover,.is-selected) { background:var(--ui-soft); }
+.adaptive-tree__line.is-selected { color:var(--ui-link); border-color:color-mix(in srgb,var(--ui-link) 26%,var(--ui-border)); }
+.adaptive-tree__toggle,.adaptive-tree__select {
+    color:inherit; background:transparent; border:0; font:inherit; cursor:pointer; min-inline-size:0;
+}
+.adaptive-tree__toggle,.adaptive-tree__leaf { inline-size:1.85rem; block-size:2.45rem; display:grid; place-items:center; border-radius:8px; }
+.adaptive-tree__toggle ::deep .ui-icon { inline-size:15px; block-size:15px; transition:transform .18s ease; opacity:.77; }
+.adaptive-tree__toggle[aria-expanded="true"] ::deep .ui-icon { transform:rotate(-90deg); }
+.adaptive-tree__select { display:flex; gap:.48rem; align-items:center; padding:.32rem .28rem .32rem .42rem; text-align:start; min-block-size:43px; border-radius:8px; }
+.adaptive-tree__static { cursor:default; }
+.adaptive-tree__icon { display:grid; place-items:center; flex:none; color:var(--ui-link); inline-size:1.22rem; }
+.adaptive-tree__icon ::deep .ui-icon { inline-size:15px; block-size:15px; }
+.adaptive-tree__copy { min-inline-size:0; }
+.adaptive-tree__copy :is(strong,small) { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.adaptive-tree__copy strong { font-size:.82rem; font-weight:680; }
+.adaptive-tree__copy small,.adaptive-tree__message,.adaptive-tree > p { color:var(--ui-text-secondary); font-size:.74rem; }
+.adaptive-tree__message { display:block; margin:.14rem 1.95rem .45rem .3rem; }
+.adaptive-tree__toggle:focus-visible,.adaptive-tree__select:focus-visible { outline:2px solid var(--ui-link); outline-offset:-2px; }
+@media (prefers-reduced-motion: reduce) { .adaptive-tree__toggle ::deep .ui-icon { transition:none; } }

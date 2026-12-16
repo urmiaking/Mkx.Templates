@@ -1,0 +1,78 @@
+@attribute [Route(ClientRoutes.Dev.Patterns)]
+@inject Microsoft.AspNetCore.Components.WebAssembly.Hosting.IWebAssemblyHostEnvironment Environment
+@using Mkx.Templates.Client.Pages.Dev.Patterns
+
+<PageTitle>میز عملیات تأمین | Mkx UI</PageTitle>
+
+@if (Environment.Environment == "Development")
+{
+    <main class="ops-demo ui-container" dir="rtl">
+        <header class="ops-page-head ui-entry-header">
+            <div class="ops-hero-copy">
+                <div class="ops-eyebrow"><span class="ops-mark" aria-hidden="true"><UiIcon Icon="briefcase" /></span><span>میز کار سازمانی</span><UiBadge Tone="Severity.Info">داده نمونه</UiBadge></div>
+                <h1>میز عملیات تأمین</h1>
+                <p>از ثبت درخواست تا تحویل و کنترل عملکرد شعب، در یک فضای کاری.</p>
+            </div>
+            <div class="ops-hero-actions">
+                <UiButton Variant="Variant.Outlined" Href="@ClientRoutes.Dev.Components" StartIcon="list">کتابخانه اجزا</UiButton>
+                <UiButton Variant="Variant.Filled" StartIcon="plus" OnClick="OpenRequest">درخواست جدید</UiButton>
+            </div>
+        </header>
+
+        <UiTabs T="string" Items="@Items" Value="@_section" ValueChanged="Choose" ShowIndicator="true"
+                PanelId="PanelId" TriggerId="TriggerId" Class="ops-work-tabs" Label="بخش‌های میز عملیات">
+            <ItemTemplate Context="item">
+                <span class="ops-tab-icon" aria-hidden="true"><UiIcon Icon="@Groups.Single(g => g.Key == item.Value).Icon" /></span>
+                <span>@item.Label</span>
+            </ItemTemplate>
+            <ChildContent>
+                @foreach (var group in Groups)
+                {
+                    <section @key="group.Key" id="@PanelId(group.Key)" role="tabpanel"
+                             aria-labelledby="@TriggerId(group.Key)" hidden="@(_section != group.Key)"
+                             class="ops-work-panel ui-entry-body">
+                        @if (_seen.Contains(group.Key))
+                        {
+                            @switch (group.Key)
+                            {
+                                case "orders": <PatternsDemoList /> break;
+                                case "locations": <PatternsDemoFind /> break;
+                                case "request": <PatternsDemoDates /> break;
+                                case "reports": <PatternsDemoReport /> break;
+                                case "settings": <PatternsDemoWork /> break;
+                            }
+                        }
+                    </section>
+                }
+            </ChildContent>
+        </UiTabs>
+    </main>
+}
+else
+{
+    <UiEmptyState Title="صفحه در دسترس نیست" />
+}
+
+@code {
+    private sealed record Group(string Key, string Label, string Icon);
+    private static readonly Group[] Groups = [
+        new("orders", "درخواست‌ها", "list"),
+        new("locations", "ساختار", "folder"),
+        new("request", "ثبت درخواست", "plus"),
+        new("reports", "گزارش‌ها", "chart-bar"),
+        new("settings", "تنظیمات", "settings")
+    ];
+    private static readonly UiOption<string>[] Items = Groups.Select(g => new UiOption<string>(g.Key, g.Label)).ToArray();
+    private readonly HashSet<string> _seen = ["orders"];
+    private string _section = "orders";
+
+    private static string PanelId(string key) => "ops-panel-" + key;
+    private static string TriggerId(string key) => "ops-trigger-" + key;
+    private void OpenRequest() => Choose("request");
+    private void Choose(string key)
+    {
+        if (key == _section || !Groups.Any(g => g.Key == key)) return;
+        _seen.Add(key);
+        _section = key;
+    }
+}

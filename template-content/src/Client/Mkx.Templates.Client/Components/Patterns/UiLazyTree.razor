@@ -1,0 +1,195 @@
+@implements IDisposable
+
+<section class="adaptive-tree" aria-label="@Label">
+    @{
+        var root = _branches.GetValueOrDefault(Root);
+    }
+    @if (root?.Loading == true)
+    {
+        <p role="status">در حال دریافت شاخه‌ها…</p>
+    }
+    else if (root?.Failed == true)
+    {
+        <div role="alert">دریافت فهرست ممکن نشد. <button type="button" @onclick="() => LoadAsync(Root)">تلاش دوباره</button></div>
+    }
+    else if (root?.Items.Count == 0)
+    {
+        <p role="status">موردی پیدا نشد.</p>
+    }
+    <ul class="adaptive-tree__rows">
+        @foreach (var row in Rows(Root, 1))
+        {
+            var node = row.Node;
+            var opened = _open.Contains(node.Key);
+            var branch = _branches.GetValueOrDefault(node.Key);
+            <li class="adaptive-tree__row" @key="node.Key" style="@DepthStyle(row.Depth)" data-depth="@row.Depth">
+                <div class="@($"adaptive-tree__line {RowClass(node)}")" aria-busy="@(opened && branch?.Loading == true ? "true" : "false")">
+                    @if (node.HasChildren && row.Depth < EffectiveDepth)
+                    {
+                        <button type="button" class="adaptive-tree__toggle" aria-expanded="@(opened ? "true" : "false")"
+                                aria-label="@(opened ? $"بستن شاخهٔ {node.Label}" : $"باز کردن شاخهٔ {node.Label}")"
+                                @onclick="() => ToggleAsync(node.Key)">
+                            <UiIcon Icon="next" />
+                        </button>
+                    }
+                    else
+                    {
+                        <span class="adaptive-tree__leaf" aria-hidden="true"></span>
+                    }
+                    @if (Selectable)
+                    {
+                        <button class="adaptive-tree__select" type="button" aria-pressed="@(SelectedKey == node.Key ? "true" : "false")"
+                                @onclick="() => SelectedKeyChanged.InvokeAsync(node.Key)">
+                            @NodeContent(node)
+                        </button>
+                    }
+                    else
+                    {
+                        <div class="adaptive-tree__select adaptive-tree__static">@NodeContent(node)</div>
+                    }
+                </div>
+                @if (opened)
+                {
+                    @if (branch?.Loading == true) { <p class="adaptive-tree__message" role="status">در حال دریافت زیرشاخه‌ها…</p> }
+                    else if (branch?.Failed == true)
+                    {
+                        <div class="adaptive-tree__message" role="alert">دریافت زیرشاخه‌ها ممکن نشد.
+                            <button type="button" @onclick="() => LoadAsync(node.Key)">تلاش دوباره</button>
+                        </div>
+                    }
+                    else if (branch?.Items.Count == 0) { <p class="adaptive-tree__message">زیرشاخه‌ای پیدا نشد.</p> }
+                }
+                @if (node.HasChildren && row.Depth == EffectiveDepth)
+                {
+                    <small class="adaptive-tree__message">برای این عمق، نمای جزئیات را باز کنید.</small>
+                }
+            </li>
+        }
+    </ul>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Func<UiTreeRequest, CancellationToken, ValueTask<IReadOnlyList<UiTreeOption>>> Load { get; set; } = default!;
+    [Parameter] public string Label { get; set; } = "شاخه‌ها";
+    [Parameter] public string? Query { get; set; }
+    [Parameter] public object? SourceKey { get; set; }
+    [Parameter] public int Limit { get; set; } = 30;
+    [Parameter] public int MaxDepth { get; set; } = 7;
+    [Parameter] public bool Selectable { get; set; }
+    [Parameter] public Func<UiTreeOption, string>? RowIcon { get; set; }
+    [Parameter] public string? SelectedKey { get; set; }
+    [Parameter] public EventCallback<string?> SelectedKeyChanged { get; set; }
+
+    private const string Root = "\0";
+    private const int MaxNodes = 600;
+    private readonly Dictionary<string, Branch> _branches = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _keys = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _open = new(StringComparer.Ordinal);
+    private string _query = "";
+    private object? _sourceKey;
+    private bool _started, _disposed;
+    private int _limit, _depth;
+    private int EffectiveDepth => Math.Clamp(MaxDepth, 1, 12);
+    private static string DepthStyle(int depth) => $"--tree-indent:{depth - 1}";
+    private string RowClass(UiTreeOption node) => SelectedKey == node.Key ? "is-selected" : "";
+
+    private RenderFragment NodeContent(UiTreeOption node) => @<text>
+        <span class="adaptive-tree__icon" aria-hidden="true"><UiIcon Icon="@(RowIcon?.Invoke(node) ?? (node.HasChildren ? "folder" : "briefcase"))" /></span>
+        <span class="adaptive-tree__copy"><strong>@node.Label</strong>
+            @if (!string.IsNullOrWhiteSpace(node.Detail)) { <small>@node.Detail</small> }
+        </span>
+    </text>;
+
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var query = (Query ?? "").Trim();
+        if (query.Length > 160) query = query[..160];
+        var limit = Math.Clamp(Limit, 1, 50);
+        var depth = EffectiveDepth;
+        if (_started && query == _query && Equals(SourceKey, _sourceKey) && limit == _limit && depth == _depth) return;
+        _started = true;
+        _sourceKey = SourceKey;
+        _query = query;
+        _limit = limit;
+        _depth = depth;
+        Reset();
+        await LoadAsync(Root);
+    }
+
+    private IEnumerable<(UiTreeOption Node, int Depth)> Rows(string parent, int depth)
+    {
+        if (depth > EffectiveDepth || !_branches.TryGetValue(parent, out var branch)) yield break;
+        foreach (var node in branch.Items)
+        {
+            yield return (node, depth);
+            if (_open.Contains(node.Key))
+                foreach (var child in Rows(node.Key, depth + 1)) yield return child;
+        }
+    }
+
+    private async Task ToggleAsync(string key)
+    {
+        if (_disposed) return;
+        if (!_open.Add(key))
+        {
+            Collapse(key);
+            return;
+        }
+        if (!_branches.TryGetValue(key, out var branch) || !branch.Loaded)
+            await LoadAsync(key);
+    }
+
+    private void Collapse(string key)
+    {
+        _open.Remove(key);
+        if (!_branches.TryGetValue(key, out var branch)) return;
+        branch.Requests.Invalidate();
+        branch.Loading = false;
+        foreach (var child in branch.Items)
+            if (_open.Contains(child.Key)) Collapse(child.Key);
+    }
+
+    private async Task LoadAsync(string key)
+    {
+        if (_disposed || key != Root && !_open.Contains(key)) return;
+        if (!_branches.TryGetValue(key, out var branch))
+        {
+            branch = new();
+            _branches.Add(key, branch);
+        }
+        if (branch.Loading || branch.Loaded) return;
+        branch.Failed = false;
+        branch.Loading = true;
+        using var ticket = branch.Requests.Begin();
+        try
+        {
+            var result = await Load(new(key == Root ? null : key, _query, _limit), ticket.Token);
+            if (!ticket.IsCurrent) return;
+            branch.Items = result.Take(_limit).Where(node => node is not null && !string.IsNullOrWhiteSpace(node.Key)
+                && node.Key.Length <= 160 && !node.Key.Any(char.IsControl) && !string.IsNullOrWhiteSpace(node.Label)
+                && _keys.Count < MaxNodes && _keys.Add(node.Key)).ToArray();
+            branch.Loaded = true;
+        }
+        catch (Exception) when (ticket.IsCurrent) { branch.Failed = true; }
+        catch (Exception) when (!ticket.IsCurrent) { }
+        finally { if (ticket.IsCurrent) branch.Loading = false; }
+    }
+
+    private void Reset()
+    {
+        foreach (var branch in _branches.Values) branch.Requests.Dispose();
+        _branches.Clear();
+        _keys.Clear();
+        _open.Clear();
+    }
+
+    public void Dispose() { _disposed = true; Reset(); }
+
+    private sealed class Branch
+    {
+        public readonly UiLatestRequest Requests = new();
+        public IReadOnlyList<UiTreeOption> Items = [];
+        public bool Loaded, Loading, Failed;
+    }
+}

@@ -1,16 +1,29 @@
 @typeparam T
-<div class="ui-tabs @Class">
-    <div class="ui-tabs-list" role="group" aria-label="@Label">
-        @foreach (var option in Items)
+<div class="ui-tabs @Class" data-sliding="@(ShowIndicator && Items.Count > 0 ? "true" : null)">
+    <div class="ui-tabs-list" role="@(PanelId is null ? "group" : "tablist")" aria-label="@Label"
+         style="@(ShowIndicator ? $"--tabs-count:{Math.Max(1, Items.Count)};--tabs-index:{Math.Max(0, ActiveIndex)}" : null)">
+        @if (ShowIndicator && ActiveIndex >= 0)
         {
-            <button @key="option.Value" type="button" aria-pressed="@(EqualityComparer<T>.Default.Equals(Value, option.Value) ? "true" : "false")"
-                    disabled="@(Disabled || option.Disabled)" @onclick="() => ValueChanged.InvokeAsync(option.Value)">
-                @option.Label
+            <span class="ui-tabs-indicator" aria-hidden="true"></span>
+        }
+        @for (var i = 0; i < Items.Count; i++)
+        {
+            var index = i;
+            var option = Items[index];
+            var active = index == ActiveIndex;
+            <button @key="option.Value" @ref="_buttons[index]" type="button" id="@TriggerId?.Invoke(option.Value)"
+                    role="@(PanelId is null ? null : "tab")" tabindex="@(PanelId is null ? null : active ? "0" : "-1")"
+                    aria-selected="@(PanelId is null ? null : Flag(active))"
+                    aria-pressed="@(PanelId is null ? Flag(active) : null)" aria-controls="@PanelId?.Invoke(option.Value)"
+                    disabled="@(Disabled || option.Disabled)" @onclick="() => SelectAsync(option.Value)"
+                    @onkeydown="e => NavigateAsync(e, index)">
+                @if (ItemTemplate is { } render) { @render(option) } else { @option.Label }
             </button>
         }
     </div>
     <div class="ui-tabs-content">@ChildContent</div>
 </div>
+
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<UiOption<T>> Items { get; set; } = [];
     [Parameter] public T Value { get; set; } = default!;
@@ -18,5 +31,50 @@
     [Parameter] public string Label { get; set; } = "بخش‌ها";
     [Parameter] public string? Class { get; set; }
     [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool ShowIndicator { get; set; }
+    [Parameter] public bool RightToLeft { get; set; } = true;
+    [Parameter] public Func<T, string>? PanelId { get; set; }
+    [Parameter] public Func<T, string>? TriggerId { get; set; }
+    [Parameter] public RenderFragment<UiOption<T>>? ItemTemplate { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private ElementReference[] _buttons = [];
+    private int ActiveIndex { get; set; }
+    private static string Flag(bool value) => value ? "true" : "false";
+    protected override void OnParametersSet()
+    {
+        if (_buttons.Length != Items.Count) _buttons = new ElementReference[Items.Count];
+        ActiveIndex = -1;
+        for (var i = 0; i < Items.Count; i++)
+            if (EqualityComparer<T>.Default.Equals(Value, Items[i].Value)) { ActiveIndex = i; break; }
+        if (PanelId is not null && ActiveIndex < 0)
+            for (var i = 0; i < Items.Count; i++)
+                if (!Items[i].Disabled) { ActiveIndex = i; break; }
+    }
+
+    private Task SelectAsync(T value) => ValueChanged.InvokeAsync(value);
+
+    private async Task NavigateAsync(KeyboardEventArgs e, int index)
+    {
+        if (PanelId is null || Disabled || Items.Count == 0 || e.AltKey || e.CtrlKey || e.MetaKey) return;
+        var (offset, direction) = e.Key switch
+        {
+            "Home" => (-1, 1),
+            "End" => (Items.Count, -1),
+            "ArrowLeft" => (index, RightToLeft ? 1 : -1),
+            "ArrowRight" => (index, RightToLeft ? -1 : 1),
+            _ => (index, 0)
+        };
+        if (direction == 0) return;
+        for (var distance = 1; distance <= Items.Count; distance++)
+        {
+            var candidate = (offset + direction * distance + Items.Count) % Items.Count;
+            if (Items[candidate].Disabled) continue;
+            await SelectAsync(Items[candidate].Value);
+            if (candidate < _buttons.Length)
+                try { await _buttons[candidate].FocusAsync(preventScroll: true); }
+                catch (JSDisconnectedException) { }
+            return;
+        }
+    }
 }

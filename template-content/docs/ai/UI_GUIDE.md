@@ -7,6 +7,8 @@ The root enables Vazirmatn's `ss01` OpenType feature so Latin digit code points 
 Non-trivial pages use markup/code-behind, `AppComponentBase`, shared routes and policies. Use `TryRequestAsync` with explicit loading, empty, error and retry states. Client visibility never replaces server authorization.
 
 ## Reusable UI components
+
+Choose [a small native or optional pattern](UI_PATTERNS.md) when a page needs mobile filters, remote results, a report, an editor, or a media/action flow. There is no mandatory component stack.
 Read [COMPONENTS.md](COMPONENTS.md) before designing forms, overlays, list controls or dashboards. Reuse first, not reuse only: shared primitives are preferred, but product-specific interaction and branding remain flexible. The development-only playground is available at /dev/components in Debug / Development.
 
 ## Forms

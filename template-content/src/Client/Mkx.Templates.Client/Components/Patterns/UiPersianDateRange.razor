@@ -1,0 +1,39 @@
+<fieldset class="persian-range" aria-describedby="@(Issue is null ? null : _messageId)" disabled="@Disabled">
+    <legend>@Label</legend>
+    <div class="persian-range__fields">
+        <UiPersianDateField Label="@StartLabel" Value="Value.Start" ValueChanged="StartChanged"
+                            Min="Min" Max="@(Value.IsOrdered ? Earlier(Max, Value.End) : Max)" Disabled="@Disabled" />
+        <UiPersianDateField Label="@EndLabel" Value="Value.End" ValueChanged="EndChanged"
+                            Min="@(Value.IsOrdered ? Later(Min, Value.Start) : Min)" Max="Max" Disabled="@Disabled" />
+    </div>
+    @if (Issue is not null) { <p id="@_messageId" role="status">@Issue</p> }
+    @if (Clearable && !Value.IsEmpty)
+    {
+        <UiButton Variant="Variant.Text" Disabled="@Disabled" OnClick="ClearAsync">پاک‌کردن بازه</UiButton>
+    }
+</fieldset>
+
+@code {
+    [Parameter] public UiDateRange Value { get; set; }
+    [Parameter] public EventCallback<UiDateRange> ValueChanged { get; set; }
+    [Parameter] public string Label { get; set; } = "بازهٔ تاریخ";
+    [Parameter] public string StartLabel { get; set; } = "از تاریخ";
+    [Parameter] public string EndLabel { get; set; } = "تا تاریخ";
+    [Parameter] public DateOnly? Min { get; set; }
+    [Parameter] public DateOnly? Max { get; set; }
+    [Parameter] public bool Clearable { get; set; } = true;
+    [Parameter] public bool RequireBoth { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    private readonly string _messageId = "range-note-" + Guid.NewGuid().ToString("N");
+
+    private string? Issue => !Value.IsWithin(Min, Max) ? "بازهٔ تاریخ معتبر نیست؛ تاریخ شروع و پایان را بررسی کنید."
+        : RequireBoth && !Value.IsEmpty && !Value.IsComplete ? "برای اعمال بازه هر دو تاریخ را انتخاب کنید." : null;
+
+    private static DateOnly? Earlier(DateOnly? first, DateOnly? second) => first is null || second < first ? second : first;
+    private static DateOnly? Later(DateOnly? first, DateOnly? second) => first is null || second > first ? second : first;
+    private Task StartChanged(DateOnly? start) => SendAsync(new(start, Value.End));
+    private Task EndChanged(DateOnly? end) => SendAsync(new(Value.Start, end));
+    private Task ClearAsync() => SendAsync(default);
+    private Task SendAsync(UiDateRange next) =>
+        Disabled || !next.IsWithin(Min, Max) ? Task.CompletedTask : ValueChanged.InvokeAsync(next);
+}

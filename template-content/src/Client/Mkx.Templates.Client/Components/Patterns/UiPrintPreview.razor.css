@@ -1,0 +1,7 @@
+.adaptive-print-preview { min-inline-size: 0; }
+.adaptive-print-paper {
+    background: #fff; color: #16181d; padding: clamp(.65rem, 3vw, 1.5rem); border-radius: .35rem;
+    overflow-wrap: anywhere;
+}
+.adaptive-print-paper ::deep table { inline-size: 100%; border-collapse: collapse; }
+.adaptive-print-paper ::deep :is(td,th) { padding: .3rem; border-block-end: 1px solid #ccc; text-align: start; }

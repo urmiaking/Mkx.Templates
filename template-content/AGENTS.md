@@ -30,6 +30,7 @@ Before creating an abstraction, service, component, route, policy, DTO, helper, 
 | [AUTHENTICATION.md](docs/ai/AUTHENTICATION.md) | Authentication, SSR/WASM boundary and authorization |
 | [DATABASE.md](docs/ai/DATABASE.md) | EF Core, repositories, specs, migrations and seeders |
 | [UI_GUIDE.md](docs/ai/UI_GUIDE.md) | Native Blazor UX, responsive behavior, forms and styling |
+| [UI_PATTERNS.md](docs/ai/UI_PATTERNS.md) | Optional chooser: lists, remote data, reports, editors and actions |
 | [COMPONENTS.md](docs/ai/COMPONENTS.md) | Reusable Mkx UI component catalog, typed bindings and playground |
 | [DOMAIN_KNOWLEDGE.md](docs/ai/DOMAIN_KNOWLEDGE.md) | Business glossary/invariants/workflows |
 | [VERIFICATION.md](docs/ai/VERIFICATION.md) | Definition of done |
@@ -73,7 +74,7 @@ The UI follows a calm Persian RTL workspace: Vazirmatn, navy/teal light accents 
 
 Jade is the default palette; ocean, iris and amber also have paired light/dark tokens. Preserve the independent persisted palette and mode preferences and the draggable edge appearance control described in UI_GUIDE.md.
 
-Use semantic HTML and the native Blazor primitives in Components/UI. The desktop sidebar is permanently 238px wide below the full-width AppBar. Below 960px, the AppBar places the breadcrumb in its second row, full-height navigation overlays content and the bottom bar includes a raised central action. See UI_GUIDE.md for forms, dialogs and styling.
+Use the simplest semantic HTML or Blazor primitive that meets the flow. Reuse is optional: read only the relevant row in [UI_PATTERNS.md](docs/ai/UI_PATTERNS.md) before adopting a larger pattern, and write a small substitute when that fits better. The desktop sidebar is permanently 238px wide below the full-width AppBar. Below 960px, the AppBar places the breadcrumb in its second row, full-height navigation overlays content and the bottom bar includes a raised central action. See UI_GUIDE.md for forms, dialogs and styling.
 
 Page-entry motion applies on phones, tablets and desktop, including headers, grouped bodies/tables and identity cards. Preserve the operating system's reduced-motion preference; do not disable motion based only on viewport size.
 

@@ -10,6 +10,8 @@ public static class ClientRoutes
     public static class Dev
     {
         public const string Components = "/dev/components";
+        public const string Patterns = Components + "/patterns";
+        public const string PatternCities = "/api/dev/operations/cities";
     }
 
     public static class Home

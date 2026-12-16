@@ -2122,10 +2122,10 @@ textarea {
 .workspace-appbar-route .ui-breadcrumbs-list {
     animation:section-enter .26s var(--ui-motion) backwards
 }
-.account-hero,.home-intro {
+.account-hero,.home-intro,.ui-entry-header {
     animation:section-enter .44s var(--ui-motion) backwards
 }
-.account-body,.home-layout,.home-layout~*,.identity-card {
+.account-body,.home-layout,.home-layout~*,.identity-card,.ui-entry-body {
     animation:section-enter .5s var(--ui-motion) .06s backwards
 }
 @media(hover:hover) and (pointer:fine) {

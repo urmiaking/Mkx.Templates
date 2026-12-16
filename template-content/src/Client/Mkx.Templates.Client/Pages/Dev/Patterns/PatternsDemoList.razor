@@ -1,0 +1,101 @@
+@using static Mkx.Templates.Client.Pages.Dev.Patterns.OperationsDemoData
+
+<div class="ops-page">
+    <header class="ops-intro">
+        <div><h2>درخواست‌های تأمین</h2><p>وضعیت هر درخواست، محل تحویل و اقدام بعدی را دنبال کنید.</p></div>
+        <div class="ops-actions"><span class="ops-state" data-tone="warning">@Number(Orders.Count(x => x.State == OpsState.Approval)) منتظر تأیید</span></div>
+    </header>
+
+    <section class="ops-card ops-card-pad ops-orders-filter" aria-label="فیلتر درخواست‌ها">
+        <UiMobileFilters Label="فیلترها" ActiveCount="@ActiveFilters">
+            <Toolbar>
+                <UiSearchField Label="جست‌وجوی درخواست" Placeholder="شماره درخواست، نام کالا یا محل" Value="@_query" ValueChanged="ChangeQuery" DebounceInterval="180" />
+            </Toolbar>
+            <Filters>
+                <div class="ops-orders-controls">
+                    <UiSelect T="string" Label="محل تحویل" Placeholder="همه محل‌ها" @bind-Value="_unit" @bind-Value:after="ResetResults">
+                        @foreach (var unit in Units) { <UiSelectItem T="string" Value="@unit">@unit</UiSelectItem> }
+                    </UiSelect>
+                    <UiSelect T="string" Label="وضعیت درخواست" Placeholder="همه وضعیت‌ها" @bind-Value="_state" @bind-Value:after="ResetResults">
+                        @foreach (var state in States) { <UiSelectItem T="string" Value="@state.ToString()">@Label(state)</UiSelectItem> }
+                    </UiSelect>
+                    @if (ActiveFilters > 0)
+                    {
+                        <UiButton Class="ops-filter-clear" StartIcon="filter" OnClick="ClearFilters">پاک‌کردن فیلتر</UiButton>
+                    }
+                </div>
+            </Filters>
+        </UiMobileFilters>
+    </section>
+
+    <section class="ops-card ops-order-table" aria-label="نتایج درخواست‌ها">
+        <div class="ops-order-table-head" aria-hidden="true"><span>درخواست و کالا</span><span>محل تحویل</span><span>زمان ثبت</span><span>وضعیت</span><span></span></div>
+        <UiCardList T="OpsOrder" @key="_revision" Label="درخواست‌های تأمین" Class="ops-orders-list" BatchSize="12"
+                    ServerData="ReadAsync" ItemKey="row => row.Number">
+            <ItemTemplate Context="row">
+                <div class="ops-order-row" data-testid="ops-order-row">
+                    <div class="ops-order-main">
+                        <span class="ops-order-symbol" aria-hidden="true"><UiIcon Icon="briefcase" /></span>
+                        <div><strong>@row.Item</strong><small dir="ltr">@row.Number</small></div>
+                    </div>
+                    <span class="ops-order-area"><span class="ops-mobile-label">محل</span>@row.Unit</span>
+                    <span class="ops-order-date ops-mono"><span class="ops-mobile-label">ثبت</span>@Date(row.Day, year: true)</span>
+                    <span class="ops-order-state"><span class="ops-state" data-tone="@Tone(row.State)">@Label(row.State)</span>
+                        @if(row.Urgent) { <span class="ops-urgent">فوری</span> }
+                    </span>
+                    <button type="button" class="ops-order-open" aria-label="@($"جزئیات {row.Number}")" @onclick="() => _detail = row">
+                        <span class="ops-mobile-label">جزئیات</span><UiIcon Icon="next" />
+                    </button>
+                </div>
+            </ItemTemplate>
+            <NoRecordsContent>
+                <UiEmptyState Title="درخواستی پیدا نشد" Description="شماره، نام کالا یا فیلترهای انتخاب‌شده را تغییر دهید." />
+            </NoRecordsContent>
+        </UiCardList>
+    </section>
+</div>
+
+@if (_detail is { } rowDetail)
+{
+    <UiModal Title="@($"جزئیات درخواست {rowDetail.Number}")" OnClose="CloseDetail">
+        <div class="ui-dialog-content ops-page">
+            <header class="ops-card-title"><span class="ops-section-icon"><UiIcon Icon="briefcase" /></span>
+                <div><h3>@rowDetail.Item</h3><p>@rowDetail.Unit</p></div>
+            </header>
+            <dl class="ops-summary">
+                <div><dt>شماره درخواست</dt><dd dir="ltr">@rowDetail.Number</dd></div>
+                <div><dt>تعداد</dt><dd>@Number(rowDetail.Quantity) عدد</dd></div>
+                <div><dt>تاریخ ثبت</dt><dd>@Date(rowDetail.Day, year: true)</dd></div>
+                <div><dt>وضعیت</dt><dd><span class="ops-state" data-tone="@Tone(rowDetail.State)">@Label(rowDetail.State)</span></dd></div>
+            </dl>
+            <div class="ops-callout"><UiIcon Icon="info" />
+                @(rowDetail.State == OpsState.Approval ? "این درخواست پس از تأیید به مسئول تأمین ارجاع می‌شود." :
+                    rowDetail.State == OpsState.Delivered ? "تحویل این درخواست ثبت شده است." : "پیگیری درخواست از طریق مسئول محل تحویل انجام می‌شود.")
+            </div>
+        </div>
+        <footer class="ui-dialog-actions"><UiButton Variant="Variant.Outlined" OnClick="CloseDetail">بستن جزئیات</UiButton></footer>
+    </UiModal>
+}
+
+@code {
+    private string _query = "", _unit = "", _state = "";
+    private int _revision;
+    private OpsOrder? _detail;
+    private int ActiveFilters => (_unit.Length > 0 ? 1 : 0) + (_state.Length > 0 ? 1 : 0);
+    private void ChangeQuery(string value) { _query = value; ResetResults(); }
+    private void ClearFilters() { _unit = _state = ""; ResetResults(); }
+    private void ResetResults() => _revision++;
+    private void CloseDetail() => _detail = null;
+
+    private async Task<CardListBatch<OpsOrder>> ReadAsync(CardListRequest request, CancellationToken cancellation)
+    {
+        var query = SearchKey(_query);
+        var unit = _unit;
+        var state = _state;
+        await Task.Delay(55, cancellation);
+        var matches = Orders.Where(x => (unit.Length == 0 || x.Unit == unit)
+            && (state.Length == 0 || x.State.ToString() == state)
+            && (query.Length == 0 || SearchKey(x.Number + " " + x.Item + " " + x.Unit).Contains(query, StringComparison.Ordinal))).ToArray();
+        return new(matches.Skip(request.Skip).Take(request.Take).ToArray(), matches.Length);
+    }
+}

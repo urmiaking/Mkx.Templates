@@ -1,0 +1,33 @@
+@if (Steps.Count != 0)
+{
+    <ol class="adaptive-steps" aria-label="@Label">
+        @for (var i = 0; i < Steps.Count; i++)
+        {
+            var index = i;
+            var step = Steps[index];
+            var current = index == Current;
+            var reached = index < Current;
+            <li @key="index" class="@(current ? "current" : reached ? "reached" : null)" aria-current="@(current ? "step" : null)">
+                @if (CanNavigate?.Invoke(index) == true && !current && OnNavigate.HasDelegate)
+                {
+                    <button type="button" @onclick="() => SelectAsync(index)"><span aria-hidden="true">@(index + 1)</span>@step</button>
+                }
+                else
+                {
+                    <span class="adaptive-steps__item"><span aria-hidden="true">@(reached ? "✓" : (index + 1).ToString())</span>@step</span>
+                }
+            </li>
+        }
+    </ol>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<string> Steps { get; set; } = [];
+    [Parameter] public int Current { get; set; }
+    [Parameter] public string Label { get; set; } = "مراحل";
+    [Parameter] public Func<int, bool>? CanNavigate { get; set; }
+    [Parameter] public EventCallback<int> OnNavigate { get; set; }
+    private Task SelectAsync(int index) =>
+        index >= 0 && index < Steps.Count && index != Current && CanNavigate?.Invoke(index) == true
+            ? OnNavigate.InvokeAsync(index) : Task.CompletedTask;
+}

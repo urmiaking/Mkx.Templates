@@ -1,0 +1,29 @@
+.adaptive-combo { position: relative; display: grid; gap: .3rem; min-inline-size: 0; }
+.adaptive-combo label { font-weight: 650; }
+.adaptive-combo__control { display: flex; align-items: stretch; min-inline-size: 0; }
+.adaptive-combo input {
+    flex: 1 1 auto; min-inline-size: 0; min-block-size: 44px; padding: .45rem .7rem;
+    font: inherit; color: inherit; background: var(--ui-surface, Canvas);
+    border: 1px solid var(--ui-border, ButtonBorder); border-radius: .55rem;
+}
+.adaptive-combo__clear, .adaptive-combo__popup button {
+    font: inherit; min-inline-size: 44px; min-block-size: 44px;
+    color: inherit; background: transparent; border: 0; cursor: pointer;
+}
+.adaptive-combo :is(input, button):focus-visible { outline: 2px solid var(--ui-primary, Highlight); outline-offset: 2px; }
+.adaptive-combo__popup {
+    position: absolute; inset-block-start: calc(100% + .25rem); inset-inline: 0; z-index: 6;
+    max-block-size: min(18rem, 40vh); overflow: auto; overscroll-behavior: contain;
+    color: var(--ui-text-primary, CanvasText); background: var(--ui-surface, Canvas);
+    border: 1px solid var(--ui-border, ButtonBorder); border-radius: .55rem;
+    box-shadow: 0 10px 24px rgb(0 0 0 / .15);
+}
+.adaptive-combo__popup[hidden] { display: none; }
+.adaptive-combo ul { list-style: none; margin: 0; padding: .2rem; }
+.adaptive-combo li { min-block-size: 44px; display: grid; align-content: center; gap: .15rem; padding-inline: .65rem; cursor: pointer; border-radius: .4rem; }
+.adaptive-combo li :is(span, small) { overflow-wrap: anywhere; }
+.adaptive-combo li:is(:hover,.is-active,[aria-selected=true]) {
+    outline: 1px solid var(--ui-primary, Highlight); outline-offset: -1px;
+    background: color-mix(in srgb, var(--ui-primary, Highlight) 15%, transparent);
+}
+.adaptive-combo p { margin: .5rem .8rem; }

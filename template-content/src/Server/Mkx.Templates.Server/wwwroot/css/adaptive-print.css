@@ -1,0 +1,31 @@
+/* Loaded only after a user presses Print in UiPrintPreview. */
+@media print {
+    html[data-mkx-printing], html[data-mkx-printing] body { overflow: visible !important; }
+    html[data-mkx-printing] body * { visibility: hidden !important; }
+    html[data-mkx-printing] [data-mkx-print-report],
+    html[data-mkx-printing] [data-mkx-print-report] * { visibility: visible !important; }
+    /* Prevent invisible, long application pages from generating blank sheets. */
+    @supports selector(:has(*)) {
+        html[data-mkx-printing] :is(body, body :has([data-mkx-print-dialog]))
+            > :not([data-mkx-print-dialog]):not(:has([data-mkx-print-dialog])) { display: none !important; }
+        html[data-mkx-printing] body :has([data-mkx-print-dialog]) {
+            display: block !important; position: static !important; transform: none !important; contain: none !important;
+            min-block-size: 0 !important; max-block-size: none !important; block-size: auto !important;
+            overflow: visible !important; margin: 0 !important; padding: 0 !important;
+        }
+    }
+    html[data-mkx-printing] [data-mkx-print-dialog] {
+        position: absolute !important; inset: 0 auto auto 0 !important; margin: 0 !important;
+        width: 100% !important; max-width: none !important; max-height: none !important;
+        padding: 0 !important; border: 0 !important; overflow: visible !important; background: white !important;
+    }
+    html[data-mkx-printing] [data-mkx-print-dialog] ::backdrop,
+    html[data-mkx-printing] [data-mkx-print-dialog]::backdrop { display: none !important; }
+    html[data-mkx-printing] [data-mkx-print-dialog] :is(.ui-modal-panel,.ui-dialog-content) {
+        max-height: none !important; overflow: visible !important; background: white !important; padding: 0 !important;
+    }
+    html[data-mkx-printing] [data-mkx-print-dialog] :is(.ui-modal-header,.ui-dialog-actions,[role=alert]) { display: none !important; }
+    html[data-mkx-printing] [data-mkx-print-report] { padding: 0 !important; background: white !important; color: black !important; }
+    html[data-mkx-printing] [data-mkx-print-report] tr { break-inside: avoid; }
+    html[data-mkx-printing] [data-mkx-print-report] thead { display: table-header-group; }
+}

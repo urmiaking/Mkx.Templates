@@ -1,0 +1,40 @@
+<section class="adaptive-filters@(Sticky ? " adaptive-filters--sticky" : "")" aria-label="@Label">
+    @if (Toolbar is not null)
+    {
+        <div class="adaptive-filters__toolbar">@Toolbar</div>
+    }
+    @if (Filters is not null)
+    {
+        <button type="button" @ref="_trigger" class="adaptive-filters__toggle" aria-controls="@_id"
+                aria-expanded="@(_open ? "true" : "false")" @onclick="Toggle">
+            <span>@Label</span>
+            @if (ActiveCount > 0)
+            {
+                <span class="adaptive-filters__count" aria-label="تعداد فیلترهای فعال">@ActiveCount</span>
+            }
+        </button>
+        <div id="@_id" class="adaptive-filters__body@(_open ? " is-open" : "")" @onkeydown="KeyDown">
+            @Filters
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter] public string Label { get; set; } = "فیلترها";
+    [Parameter] public RenderFragment? Toolbar { get; set; }
+    [Parameter] public RenderFragment? Filters { get; set; }
+    [Parameter] public int ActiveCount { get; set; }
+    [Parameter] public bool Sticky { get; set; }
+    private readonly string _id = "adaptive-filters-" + Guid.NewGuid().ToString("N");
+    private ElementReference _trigger;
+    private bool _open;
+    private void Toggle() => _open = !_open;
+
+    private async Task KeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key != "Escape" || !_open) return;
+        _open = false;
+        try { await _trigger.FocusAsync(preventScroll: true); }
+        catch (JSDisconnectedException) { }
+    }
+}

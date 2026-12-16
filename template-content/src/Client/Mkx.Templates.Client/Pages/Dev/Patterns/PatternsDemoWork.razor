@@ -1,0 +1,231 @@
+@implements IDisposable
+@using static Mkx.Templates.Client.Pages.Dev.Patterns.OperationsDemoData
+
+<div class="ops-page ops-settings">
+    <header class="ops-intro">
+        <div><h2>تنظیمات عملیات</h2><p>سیاست ثبت درخواست، مسیر تأیید و نگهداری سوابق را یک‌جا تنظیم کنید.</p></div>
+        <span class="ops-state" data-tone="@(_active ? "success" : "muted")">@(_active ? "سیاست نمونه فعال" : "سیاست نمونه غیرفعال")</span>
+    </header>
+    <UiSplitWorkspace Label="سیاست عملیات" MasterLabel="بخش‌های تنظیمات" DetailLabel="@Current.Title"
+                      DetailOpen="@_detailOpen" KeepDetailOnDesktop="true" DetailOpenChanged="LeaveDetail" MoveFocusOnOpen="true">
+        <Master>
+            <div class="ops-settings-menu">
+                @foreach (var item in Sections)
+                {
+                    <button type="button" @key="item.Key" aria-pressed="@(_section == item.Key ? "true" : "false")" disabled="@_saving" @onclick="() => AskToSwitch(item.Key)">
+                        <span class="ops-settings-icon"><UiIcon Icon="@item.Icon" /></span>
+                        <span><strong>@item.Title</strong><small>@item.Caption</small></span><UiIcon Icon="next" />
+                    </button>
+                }
+            </div>
+            <div class="ops-callout"><UiIcon Icon="info" /><span>تغییرات این نمونه فقط در همین جلسه نگهداری می‌شوند.</span></div>
+        </Master>
+        <Detail>
+            <EditForm @key="_form" class="ops-settings-form" EditContext="_form" OnSubmit="SaveAsync" novalidate aria-busy="@_saving">
+                <p class="ops-meta ops-settings-context">@Current.Caption</p>
+                @if (_error is not null) { <UiAlert Tone="Severity.Error">@_error</UiAlert> }
+                @if (_savedMessage) { <UiAlert Tone="Severity.Success">تنظیمات ذخیره شد.</UiAlert> }
+                <section class="ops-settings-body" @key="_section">
+                    @switch (_section)
+                    {
+                        case "capacity":
+                            <section class="ops-card ops-card-pad ops-settings-group">
+                                <header class="ops-card-title"><span class="ops-section-icon"><UiIcon Icon="calendar" /></span><div><h3>محدوده ثبت روزانه</h3><p>ظرفیت ثبت، ساعت پایان و نوبت تحویل پیش‌فرض.</p></div></header>
+                                <div class="ops-form-grid">
+                                    <div>
+                                        <UiNumberField T="int?" Label="سقف درخواست روزانه" Min="1" Max="1000" Step="1" inputmode="numeric" dir="ltr"
+                                                       @bind-Value="_draft.Limit" Disabled="@_saving" />
+                                        <small class="ops-meta">مقدار ذخیره‌شده: @Number(_saved.Limit ?? 0) درخواست</small>
+                                    </div>
+                                    <div>
+                                        <UiTimeField Label="ساعت پایان ثبت" @bind-Value="_draft.Cutoff" Disabled="@_saving" />
+                                        <small class="ops-meta">بر اساس ساعت محلی شعبه</small>
+                                    </div>
+                                    <div class="ops-span">
+                                        <UiSelect T="string" Label="نوبت پیش‌فرض تحویل" ShowPlaceholder="false" @bind-Value="_draft.Shift"
+                                                  For="@(() => _draft.Shift)" Disabled="@_saving">
+                                            <UiSelectItem T="string" Value="@("morning")">شیفت صبح · ۸ تا ۱۲</UiSelectItem>
+                                            <UiSelectItem T="string" Value="@("afternoon")">شیفت عصر · ۱۳ تا ۱۷</UiSelectItem>
+                                        </UiSelect>
+                                    </div>
+                                </div>
+                                <div class="ops-setting-toggle"><div><strong>درخواست خارج از تقویم کاری</strong><small>در تعطیلات هم ثبت درخواست ممکن باشد.</small></div>
+                                    <UiSwitch Label="ثبت در تعطیلات" @bind-Value="_draft.Weekend" For="@(() => _draft.Weekend)" Disabled="@_saving" /></div>
+                            </section>
+                            break;
+                        case "approval":
+                            <section class="ops-card ops-card-pad ops-settings-group">
+                                <header class="ops-card-title"><span class="ops-section-icon"><UiIcon Icon="check-circle" /></span><div><h3>ارسال و تأیید</h3><p>مسیر گردش پس از ثبت نهایی درخواست.</p></div></header>
+                                <UiSelect T="string" Label="تأیید درخواست" ShowPlaceholder="false" @bind-Value="_draft.Approval"
+                                          For="@(() => _draft.Approval)" Disabled="@_saving">
+                                    <UiSelectItem T="string" Value="@("single")">تأیید مسئول تأمین</UiSelectItem>
+                                    <UiSelectItem T="string" Value="@("dual")">تأیید سرپرست و مسئول تأمین</UiSelectItem>
+                                </UiSelect>
+                                <div class="ops-callout"><UiIcon Icon="info" /><span>ثبت درخواست ← @(_draft.Approval == "dual" ? "سرپرست واحد ← مسئول تأمین" : "مسئول تأمین") ← برنامه‌ریزی تحویل</span></div>
+                                <div class="ops-setting-toggle"><div><strong>پیوست درخواست فوری</strong><small>دلیل یا مستند درخواست قبل از ارسال اضافه شود.</small></div>
+                                    <UiSwitch Label="الزام پیوست" @bind-Value="_draft.Evidence" For="@(() => _draft.Evidence)" Disabled="@_saving" /></div>
+                                <div class="ops-setting-toggle"><div><strong>اعلان تغییر وضعیت</strong><small>مسئول واحد بعد از تأیید یا رد مطلع شود.</small></div>
+                                    <UiSwitch Label="اطلاع‌رسانی" @bind-Value="_draft.Notify" For="@(() => _draft.Notify)" Disabled="@_saving" /></div>
+                            </section>
+                            break;
+                        default:
+                            <section class="ops-card ops-card-pad ops-settings-group">
+                                <header class="ops-card-title"><span class="ops-section-icon"><UiIcon Icon="folder" /></span><div><h3>چرخه نگهداری</h3><p>مدت نمایش درخواست تکمیل‌شده در میز کار.</p></div></header>
+                                <div>
+                                    <UiNumberField T="int?" Label="مدت نگهداری درخواست (روز)" Min="7" Max="365" Step="1" inputmode="numeric" dir="ltr"
+                                                   @bind-Value="_draft.RetentionDays" Disabled="@_saving" />
+                                    <small class="ops-meta">بین ۷ تا ۳۶۵ روز</small>
+                                </div>
+                                <div class="ops-setting-toggle"><div><strong>بایگانی خودکار</strong><small>درخواست تحویل‌شده پس از این مدت از فهرست جاری کنار برود.</small></div>
+                                    <UiSwitch Label="بایگانی خودکار" @bind-Value="_draft.AutoArchive" For="@(() => _draft.AutoArchive)" Disabled="@_saving" /></div>
+                            </section>
+                            <section class="ops-card ops-card-pad ops-settings-danger">
+                                <div><h3>غیرفعال‌سازی یا حذف سیاست</h3><p>@(_hasAssignments ? "سیاست به یک محل تخصیص یافته؛ فقط غیرفعال‌سازی مجاز است." : "حذف سیاست بدون تخصیص تأیید جداگانه می‌خواهد.")</p></div>
+                                <div class="ops-meta"><UiCheckBox T="bool" @bind-Value="_hasAssignments" Disabled="@_saving">سیاست نمونه دارای تخصیص است</UiCheckBox></div>
+                                <UiButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="trash" Disabled="@(_removed || _saving)" OnClick="ShowRemoval">مدیریت حذف سیاست</UiButton>
+                                @if (_removalStatus.Length > 0) { <p role="status">@_removalStatus</p> }
+                            </section>
+                            break;
+                    }
+                </section>
+                <footer class="ops-settings-footer">
+                    <span class="ops-meta" role="status">@(Dirty ? "تغییرات ذخیره‌نشده" : "تنظیمات همگام است")</span>
+                    <div class="ops-actions"><UiButton Variant="Variant.Outlined" Disabled="@(!Dirty || _saving)" OnClick="ResetDraft">بازنشانی</UiButton>
+                        <UiButton ButtonType="ButtonType.Submit" StartIcon="check" Variant="Variant.Filled" Disabled="@_saving">@(_saving ? "در حال ذخیره…" : "ذخیره تنظیمات")</UiButton></div>
+                </footer>
+                <details class="ops-settings-simulator">
+                    <summary>حالت‌های آزمایشی</summary><UiCheckBox T="bool" @bind-Value="_simulateFailure" Disabled="@_saving">شبیه‌سازی خطای ذخیره</UiCheckBox>
+                </details>
+            </EditForm>
+        </Detail>
+    </UiSplitWorkspace>
+</div>
+
+@if (_confirmLeave)
+{
+    <UiModal Title="تغییرات ذخیره‌نشده" CloseOnBackdrop="false" OnClose="KeepEditing">
+        <div class="ui-dialog-content"><p>با ترک ویرایش، تغییرات این پیش‌نویس کنار گذاشته می‌شوند.</p></div>
+        <footer class="ui-dialog-actions"><UiButton Variant="Variant.Outlined" OnClick="KeepEditing">ادامه ویرایش</UiButton>
+            <UiButton Color="Color.Error" OnClick="Discard">کنار گذاشتن تغییرات</UiButton></footer>
+    </UiModal>
+}
+@if (_showRemoval)
+{
+    <UiRecordRemoval Title="عملیات سیاست تأمین" RecordName="سیاست عملیات تأمین" RecordKey="@("ops-demo-policy")"
+                     CanDeactivate="@_active" CanDelete="@(!_hasAssignments && !_removed)"
+                     DeleteBlockedReason="تا زمانی که این سیاست تخصیص دارد، حذف کامل مجاز نیست."
+                     OnConfirm="Remove" OnCancel="() => _showRemoval = false" />
+}
+
+@code {
+    private sealed record Section(string Key, string Title, string Caption, string Icon);
+    private sealed record Policy
+    {
+        public int? Limit { get; set; } = 120;
+        public TimeOnly? Cutoff { get; set; } = new TimeOnly(15, 0);
+        public string Shift { get; set; } = "morning";
+        public bool Weekend { get; set; }
+        public string Approval { get; set; } = "single";
+        public bool Evidence { get; set; } = true;
+        public bool Notify { get; set; } = true;
+        public int? RetentionDays { get; set; } = 90;
+        public bool AutoArchive { get; set; } = true;
+    }
+    private static readonly Section[] Sections = [
+        new("capacity", "ثبت و ظرفیت", "سقف، نوبت و زمان‌بندی درخواست", "calendar"),
+        new("approval", "تأیید و اطلاع‌رسانی", "گردش تأیید، مستندات و اعلان‌ها", "check-circle"),
+        new("retention", "نگهداری و بایگانی", "مدت نگهداری و مدیریت سیاست", "folder")
+    ];
+    private readonly CancellationTokenSource _lifetime = new();
+    private Policy _saved = new(), _draft = new();
+    private EditContext _form = default!;
+    private ValidationMessageStore _validation = default!;
+    private string _section = "capacity", _removalStatus = "";
+    private string? _pendingSection, _error;
+    private bool _active = true, _hasAssignments = true, _removed, _showRemoval;
+    private bool _detailOpen, _confirmLeave, _simulateFailure, _savedMessage, _saving, _disposed;
+    private Section Current => Sections.Single(x => x.Key == _section);
+    private bool Dirty => _draft != _saved;
+
+    protected override void OnInitialized() => BindDraft();
+
+    private void BindDraft()
+    {
+        if (_form is not null) _form.OnFieldChanged -= FieldChanged;
+        _form = new EditContext(_draft);
+        _validation = new ValidationMessageStore(_form);
+        _form.OnFieldChanged += FieldChanged;
+    }
+
+    private void FieldChanged(object? sender, FieldChangedEventArgs args)
+    {
+        _validation.Clear(args.FieldIdentifier);
+        _savedMessage = false;
+        _error = null;
+        _form.NotifyValidationStateChanged();
+    }
+
+    private void ResetDraft()
+    {
+        _draft = _saved with { };
+        _savedMessage = false;
+        _error = null;
+        BindDraft();
+    }
+
+    private void AskToSwitch(string? section)
+    {
+        if (_saving) return;
+        if (section == _section) { _detailOpen = true; return; }
+        if (Dirty) { _pendingSection = section; _confirmLeave = true; return; }
+        ApplySection(section);
+    }
+    private void LeaveDetail(bool open) { if (!open) AskToSwitch(null); }
+    private void ApplySection(string? section)
+    {
+        if (section is not null) _section = section;
+        _detailOpen = section is not null;
+        _error = null; _savedMessage = false;
+    }
+    private void KeepEditing() { _confirmLeave = false; _pendingSection = null; }
+    private void Discard() { var section = _pendingSection; KeepEditing(); ResetDraft(); ApplySection(section); }
+    private void ShowRemoval() => _showRemoval = true;
+    private void Remove(UiRemovalAction action)
+    {
+        if (action == UiRemovalAction.Delete && _hasAssignments) return;
+        _active = false; _removed = action == UiRemovalAction.Delete; _showRemoval = false;
+        _removalStatus = _removed ? "سیاست نمونه حذف شد." : "سیاست نمونه غیرفعال شد و سوابق باقی ماند.";
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_saving) return;
+        _validation.Clear();
+        if (_draft.Limit is not (>= 1 and <= 1000))
+            _validation.Add(FieldIdentifier.Create(() => _draft.Limit), "سقف درخواست باید بین ۱ تا ۱۰۰۰ باشد.");
+        if (_draft.Cutoff is null)
+            _validation.Add(FieldIdentifier.Create(() => _draft.Cutoff), "ساعت پایان ثبت را مشخص کنید.");
+        if (_draft.RetentionDays is not (>= 7 and <= 365))
+            _validation.Add(FieldIdentifier.Create(() => _draft.RetentionDays), "مدت نگهداری باید بین ۷ تا ۳۶۵ روز باشد.");
+        _form.NotifyValidationStateChanged();
+        _error = _form.GetValidationMessages().Any() ? "مقدار فیلدهای مشخص‌شده را اصلاح کنید." : null;
+        if (_error is not null || !Dirty) return;
+        _saving = true;
+        try
+        {
+            await Task.Delay(280, _lifetime.Token);
+            if (_disposed) return;
+            if (_simulateFailure) { _error = "ذخیره نشد. تغییرات پیش‌نویس حفظ شد؛ پس از رفع خطا دوباره ذخیره کنید."; return; }
+            _saved = _draft with { }; _form.MarkAsUnmodified(); _savedMessage = true;
+        }
+        catch (OperationCanceledException) when (_disposed) { }
+        finally { _saving = false; }
+    }
+    public void Dispose()
+    {
+        _disposed = true;
+        _form.OnFieldChanged -= FieldChanged;
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

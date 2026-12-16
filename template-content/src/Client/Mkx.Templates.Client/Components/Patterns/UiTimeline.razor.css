@@ -1,0 +1,9 @@
+.adaptive-timeline { margin: 0; padding: 0; list-style: none; }
+.adaptive-timeline li { position: relative; border-inline-start: 1px solid var(--ui-border, ButtonBorder); padding: .35rem .85rem .85rem; }
+.adaptive-timeline li::before {
+    content: ""; position: absolute; inset-inline-start: -.27rem; inset-block-start: .7rem;
+    inline-size: .5rem; block-size: .5rem; border-radius: 50%; background: var(--ui-primary, Highlight);
+}
+.adaptive-timeline__heading { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; }
+.adaptive-timeline time { font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+.adaptive-timeline p { margin: .25rem 0 0; overflow-wrap: anywhere; }

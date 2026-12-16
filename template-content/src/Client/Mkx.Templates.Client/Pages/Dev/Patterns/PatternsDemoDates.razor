@@ -1,0 +1,292 @@
+@using static Mkx.Templates.Client.Pages.Dev.Patterns.OperationsDemoData
+@implements IDisposable
+
+<div class="ops-page">
+    <header class="ops-intro">
+        <div><h2>ثبت درخواست تأمین</h2><p>از انتخاب محل و کالا تا برنامه تحویل و بازبینی نهایی.</p></div>
+        <span class="ops-state" data-tone="@(_receipt is null ? "info" : "success")">@(_receipt is null ? "پیش‌نویس این جلسه" : "درخواست ثبت شد")</span>
+    </header>
+    @if (_receipt is { } receipt)
+    {
+        <section class="ops-card ops-card-pad ops-wizard-success" role="status">
+            <span class="ops-section-icon"><UiIcon Icon="check-circle" /></span>
+            <h3>درخواست به صف تأیید رسید</h3>
+            <p>کد نمونه <strong dir="ltr">@receipt</strong> است. داده‌ای به سامانه واقعی ارسال نشد.</p>
+            <UiTimeline Items="@ReceiptEvents" Label="مسیر درخواست نمونه" />
+            <UiButton Variant="Variant.Filled" StartIcon="plus" OnClick="StartAgain">ثبت درخواست دیگر</UiButton>
+        </section>
+    }
+    else
+    {
+        <div class="ops-wizard-layout">
+            <EditForm class="ops-card ops-wizard-form" EditContext="_form" OnSubmit="NextAsync" novalidate aria-busy="@_saving">
+                <div class="ops-wizard-progress">
+                    <UiStepper Steps="Steps" Current="@_step" CanNavigate="CanJump" OnNavigate="Jump" Label="مراحل ثبت درخواست" />
+                </div>
+                <section class="ops-wizard-content ops-wizard-enter" @key="_step" aria-labelledby="ops-step-heading">
+                    <div class="ops-card-title"><span class="ops-section-icon"><UiIcon Icon="@Icons[_step]" /></span>
+                        <div><h3 id="ops-step-heading" tabindex="-1" @ref="_stepHeading">@Steps[_step]</h3><p>@Descriptions[_step]</p></div></div>
+                    @if (_feedbackFootprint is not null)
+                    {
+                        <div class="ops-wizard-feedback">
+                            <div class="ops-validation-sizer" aria-hidden="true"><UiAlert Tone="Severity.Error">@_feedbackFootprint</UiAlert></div>
+                            @if (_error is { } error) { <div><UiAlert Tone="Severity.Error">@error</UiAlert></div> }
+                        </div>
+                    }
+                    @switch (_step)
+                    {
+                        case 0:
+                            <div class="ops-form-grid">
+                                <UiSelect T="string" Label="واحد درخواست‌کننده" @bind-Value="_draft.Requester" For="@(() => _draft.Requester)">
+                                    @foreach (var unit in Units) { <UiSelectItem T="string" Value="@unit">@unit</UiSelectItem> }
+                                </UiSelect>
+                                <UiSelect T="string" Label="محل تحویل" @bind-Value="_draft.Destination" For="@(() => _draft.Destination)">
+                                    @foreach (var unit in Units) { <UiSelectItem T="string" Value="@unit">@unit</UiSelectItem> }
+                                </UiSelect>
+                                <div class="ops-span">
+                                    <UiTextField Label="عنوان درخواست" @bind-Value="_draft.Title" For="@(() => _draft.Title)" MaxLength="75"
+                                                 Placeholder="مثلاً تأمین مصرفی شیفت صبح" Required="true" />
+                                    <small class="ops-meta">این عنوان در فهرست و مرحله تأیید نمایش داده می‌شود.</small>
+                                </div>
+                            </div>
+                            break;
+                        case 1:
+                            <div class="ops-wizard-lines">
+                                @foreach (var line in _lines)
+                                {
+                                    var quantityFeedbackId = $"ops-quantity-feedback-{line.Id}";
+                                    <div class="ops-wizard-line" @key="line.Id" data-testid="request-line">
+                                        <UiSelect T="string" Label="کالا" @bind-Value="line.Item" For="@(() => line.Item)">
+                                            @foreach (var item in Items) { <UiSelectItem T="string" Value="@item">@item</UiSelectItem> }
+                                        </UiSelect>
+                                        <UiNumberField T="int?" Label="تعداد" Min="1" Max="500" Step="1" inputmode="numeric" dir="ltr"
+                                                       @bind-Value="line.Quantity" ShowValidationMessage="false" ParsingErrorMessage="@QuantityError"
+                                                       aria-describedby="@quantityFeedbackId" />
+                                        <UiIconButton Icon="trash" aria-label="حذف ردیف" Disabled="@(_lines.Count == 1)" OnClick="() => Remove(line)" />
+                                        <div class="ops-wizard-quantity-feedback" id="@quantityFeedbackId" aria-live="polite">
+                                            <span class="ui-field-error ops-validation-sizer" aria-hidden="true">@QuantityError</span>
+                                            <div><ValidationMessage For="@(() => line.Quantity)" /></div>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                            <UiButton Variant="Variant.Outlined" StartIcon="plus" Disabled="@(_lines.Count >= 8)" OnClick="AddLine">افزودن قلم</UiButton>
+                            break;
+                        case 2:
+                            <div>
+                                <UiPersianDateRange Label="بازه تحویل" Min="Today" RequireBoth="true" @bind-Value="_draft.Range" @bind-Value:after="RangeChanged" />
+                                <ValidationMessage For="@(() => _draft.Range)" />
+                            </div>
+                            <UiTextField Label="یادداشت برای مسئول تأمین (اختیاری)" Lines="2" MaxLength="250" @bind-Value="_draft.Notes"
+                                         For="@(() => _draft.Notes)" Placeholder="ساعت تحویل یا محدودیت محل" />
+                            <div class="ops-wizard-urgent">
+                                <UiSwitch Label="درخواست فوری" @bind-Value="_draft.Urgent" For="@(() => _draft.Urgent)" />
+                                <small class="ops-meta">در بازبینی و فهرست، نشان فوری می‌گیرد.</small>
+                            </div>
+                            break;
+                        default:
+                            <div class="ops-review">
+                                <section class="ops-card ops-card-pad"><div class="ops-section-line"><h4>درخواست و محل‌ها</h4><UiButton StartIcon="edit" OnClick="() => Jump(0)">ویرایش محل‌ها</UiButton></div>
+                                    <dl class="ops-summary"><div><dt>عنوان</dt><dd>@_draft.Title</dd></div><div><dt>درخواست‌کننده</dt><dd>@_draft.Requester</dd></div><div><dt>محل تحویل</dt><dd>@_draft.Destination</dd></div></dl>
+                                </section>
+                                <section class="ops-card ops-card-pad"><div class="ops-section-line"><h4>اقلام · @Number(_lines.Count)</h4><UiButton StartIcon="edit" OnClick="() => Jump(1)">ویرایش اقلام</UiButton></div>
+                                    <dl class="ops-summary">@foreach(var line in _lines){<div><dt>@line.Item</dt><dd>@Number(line.Quantity ?? 0) عدد</dd></div>}</dl>
+                                </section>
+                                <section class="ops-card ops-card-pad"><div class="ops-section-line"><h4>تحویل و اولویت</h4><UiButton StartIcon="edit" OnClick="() => Jump(2)">ویرایش تحویل</UiButton></div>
+                                    <dl class="ops-summary"><div><dt>بازه تحویل</dt><dd>@RangeText</dd></div><div><dt>اولویت</dt><dd>@(_draft.Urgent ? "فوری" : "عادی")</dd></div></dl>
+                                    @if (!string.IsNullOrWhiteSpace(_draft.Notes)) { <p class="ops-meta">@_draft.Notes</p> }
+                                </section>
+                            </div>
+                            break;
+                    }
+                </section>
+                <footer class="ops-wizard-actions">
+                    <UiButton Variant="Variant.Outlined" StartIcon="back" OnClick="Back" Disabled="@(_step == 0 || _saving)">مرحله قبل</UiButton>
+                    <span class="ops-meta">مرحله @Number(_step + 1) از @Number(Steps.Length)</span>
+                    <UiButton Variant="Variant.Filled" EndIcon="@(_step < 3 ? "next" : null)" ButtonType="ButtonType.Submit" Disabled="@_saving">
+                        @(_saving ? "در حال ثبت…" : _step == 3 ? "ثبت درخواست نمونه" : "ادامه")
+                    </UiButton>
+                </footer>
+            </EditForm>
+            <aside class="ops-card ops-card-pad ops-wizard-aside" aria-label="خلاصه پیش‌نویس">
+                <div class="ops-card-title"><span class="ops-section-icon"><UiIcon Icon="list" /></span><div><h3>خلاصه پیش‌نویس</h3><p>با تغییر هر مرحله به‌روز می‌شود.</p></div></div>
+                <dl class="ops-summary">
+                    <div><dt>محل تحویل</dt><dd>@(_draft.Destination.Length == 0 ? "انتخاب نشده" : _draft.Destination)</dd></div>
+                    <div><dt>تعداد اقلام</dt><dd>@Number(_lines.Count(l => l.Item.Length > 0))</dd></div>
+                    <div><dt>بازه تحویل</dt><dd>@RangeText</dd></div>
+                </dl>
+                <div class="ops-callout"><UiIcon Icon="info" /><span>پیش‌نویس با تعویض تب از بین نمی‌رود و هر مرحله تا قبل از ثبت قابل ویرایش است.</span></div>
+            </aside>
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly string[] Steps = ["مبدأ و محل تحویل", "انتخاب اقلام", "زمان تحویل", "بازبینی"];
+    private static readonly string[] Icons = ["map-pin", "briefcase", "calendar", "check-circle"];
+    private static readonly string[] Descriptions = ["واحد ثبت‌کننده و محل تحویل را مشخص کنید.",
+        "هر کالا فقط یک بار انتخاب می‌شود؛ تعداد را وارد کنید.", "بازه شمسی و نکته‌های تحویل را مشخص کنید.",
+        "اطلاعات را بررسی کنید؛ هر بخش جداگانه قابل ویرایش است."];
+    private sealed class Line(int id)
+    {
+        public int Id { get; } = id;
+        public string Item { get; set; } = "";
+        public int? Quantity { get; set; } = 1;
+    }
+    private readonly List<Line> _lines = [new(1)];
+    private readonly CancellationTokenSource _lifetime = new();
+    private ElementReference _stepHeading;
+    private sealed class Draft
+    {
+        public string Title { get; set; } = "";
+        public string Requester { get; set; } = "";
+        public string Destination { get; set; } = "";
+        public string Notes { get; set; } = "";
+        public UiDateRange Range { get; set; }
+        public bool Urgent { get; set; }
+    }
+    private readonly Draft _draft = new();
+    private EditContext _form = default!;
+    private ValidationMessageStore _validation = default!;
+    private DateTimeOffset? _submittedAt;
+    private const string QuantityError = "تعداد باید بین ۱ تا ۵۰۰ باشد.";
+    private const string ReviewFieldsError = "مقدار فیلدهای مشخص‌شده را اصلاح کنید.";
+    private string? _error, _feedbackFootprint, _receipt;
+    private int _step, _furthest, _nextId = 1, _submitted;
+    private bool _saving, _focus, _disposed;
+    private string RangeText => _draft.Range is { Start: DateOnly start, End: DateOnly end } ? $"{Date(start)} تا {Date(end)}" : "تعیین نشده";
+    private IReadOnlyList<UiTimelineEvent> ReceiptEvents => [
+        new("ثبت درخواست", _submittedAt, "اطلاعات و اقلام بازبینی شد."),
+        new("در انتظار تأیید", null, "اقدام بعدی با مسئول تأمین است.")
+    ];
+
+    protected override void OnInitialized()
+    {
+        _form = new EditContext(_draft);
+        _validation = new ValidationMessageStore(_form);
+        _form.OnFieldChanged += FieldChanged;
+    }
+
+    private void FieldChanged(object? sender, FieldChangedEventArgs args)
+    {
+        _validation.Clear(args.FieldIdentifier);
+        RefreshFeedback();
+    }
+    private void RangeChanged() => _form.NotifyFieldChanged(FieldIdentifier.Create(() => _draft.Range));
+    private void AddLine() { if (_lines.Count < 8) _lines.Add(new(++_nextId)); }
+    private void Remove(Line line)
+    {
+        if (_lines.Count <= 1) return;
+        _lines.Remove(line);
+        _validation.Clear(FieldIdentifier.Create(() => line.Item));
+        _validation.Clear(FieldIdentifier.Create(() => line.Quantity));
+        RefreshFeedback();
+    }
+    private bool CanJump(int step) => !_saving && step >= 0 && step <= _furthest;
+    private void Back() { if (_step > 0) Jump(_step - 1); }
+    private void Jump(int step)
+    {
+        if (!CanJump(step) || step == _step) return;
+        if (step > _step)
+            for (var i = 0; i < step; i++)
+                if (Validate(i) is { } message) { Move(i, message); return; }
+        Move(step);
+    }
+    private void Move(int step, string? error = null)
+    {
+        _focus = step != _step;
+        if (_focus) _feedbackFootprint = null;
+        _step = step;
+        SetError(error);
+    }
+
+    private void SetError(string? error)
+    {
+        _error = error;
+        if (error is not null) _feedbackFootprint = error;
+    }
+
+    private void RefreshFeedback()
+    {
+        // Native number inputs commit during blur. Keep the alert footprint until the user leaves the step.
+        if (_error is not null) _error = _form.GetValidationMessages().Any() ? ReviewFieldsError : null;
+        _form.NotifyValidationStateChanged();
+    }
+
+    private string? Validate(int step)
+    {
+        _validation.Clear();
+        string? message = null;
+        if (step == 0)
+        {
+            if (_draft.Requester.Length == 0)
+                _validation.Add(FieldIdentifier.Create(() => _draft.Requester), "واحد درخواست‌کننده را انتخاب کنید.");
+            if (_draft.Destination.Length == 0)
+                _validation.Add(FieldIdentifier.Create(() => _draft.Destination), "محل تحویل را انتخاب کنید.");
+            if (_draft.Requester.Length == 0 || _draft.Destination.Length == 0)
+                message = "واحد درخواست‌کننده و محل تحویل را انتخاب کنید.";
+            if (_draft.Title.Trim().Length < 3)
+            {
+                const string titleError = "برای درخواست یک عنوان حداقل سه‌نویسه‌ای بنویسید.";
+                _validation.Add(FieldIdentifier.Create(() => _draft.Title), titleError);
+                message ??= titleError;
+            }
+        }
+        else if (step == 1)
+        {
+            foreach (var line in _lines)
+            {
+                if (line.Item.Length == 0) _validation.Add(FieldIdentifier.Create(() => line.Item), "کالا را انتخاب کنید.");
+                var quantityField = FieldIdentifier.Create(() => line.Quantity);
+                if (line.Quantity is not (>= 1 and <= 500) && !_form.GetValidationMessages(quantityField).Any())
+                    _validation.Add(quantityField, QuantityError);
+            }
+            if (_lines.Any(line => line.Item.Length == 0 || line.Quantity is not (>= 1 and <= 500)))
+                message = "برای هر ردیف یک کالا و تعداد بین ۱ تا ۵۰۰ وارد کنید.";
+            foreach (var duplicate in _lines.Where(line => line.Item.Length > 0).GroupBy(line => line.Item).Where(group => group.Count() > 1))
+            {
+                const string duplicateError = "کالای تکراری را در یک ردیف ادغام کنید.";
+                foreach (var line in duplicate) _validation.Add(FieldIdentifier.Create(() => line.Item), duplicateError);
+                message ??= duplicateError;
+            }
+        }
+        else if (step == 2 && (!_draft.Range.IsComplete || !_draft.Range.IsWithin(Today, null)))
+        {
+            message = "ابتدا و انتهای یک بازه معتبر از امروز به بعد را انتخاب کنید.";
+            _validation.Add(FieldIdentifier.Create(() => _draft.Range), message);
+        }
+        _form.NotifyValidationStateChanged();
+        return message ?? (_form.GetValidationMessages().Any() ? ReviewFieldsError : null);
+    }
+    private async Task NextAsync()
+    {
+        if (_saving) return;
+        if (Validate(_step) is { } current) { SetError(current); return; }
+        if (_step < Steps.Length - 1) { _furthest = Math.Max(_furthest, _step + 1); Move(_step + 1); return; }
+        for (var i = 0; i < Steps.Length - 1; i++)
+            if (Validate(i) is { } error) { Move(i, error); return; }
+        _saving = true;
+        try { await Task.Delay(260, _lifetime.Token); if (!_disposed) { _submittedAt = DateTimeOffset.Now; _receipt = $"DEMO-{++_submitted:000}"; } }
+        catch (OperationCanceledException) when (_disposed) { }
+        finally { _saving = false; }
+    }
+    private void StartAgain()
+    {
+        _receipt = null; _draft.Title = _draft.Requester = _draft.Destination = _draft.Notes = "";
+        _lines.Clear(); _lines.Add(new(++_nextId)); _draft.Range = default; _draft.Urgent = false; _furthest = 0;
+        _validation.Clear(); _form.MarkAsUnmodified(); _form.NotifyValidationStateChanged(); Move(0);
+    }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focus || _receipt is not null || _disposed) return;
+        _focus = false;
+        try { await _stepHeading.FocusAsync(preventScroll: true); } catch (JSDisconnectedException) { }
+    }
+    public void Dispose()
+    {
+        _disposed = true;
+        _form.OnFieldChanged -= FieldChanged;
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

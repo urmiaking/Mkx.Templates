@@ -1,0 +1,61 @@
+<section class="adaptive-split@(DetailOpen ? " is-detail" : "")" aria-label="@Label">
+    <aside class="adaptive-split__master" aria-label="@MasterLabel">
+        <h2 tabindex="-1" @ref="_masterTitle">@MasterLabel</h2>
+        @Master
+    </aside>
+    <div class="adaptive-split__detail" role="region" aria-label="@DetailLabel">
+        <header>
+            @if (DetailOpen && DetailOpenChanged.HasDelegate)
+            {
+                <button type="button" class="adaptive-split__back" @onclick="BackAsync">بازگشت به فهرست</button>
+            }
+            <h2 tabindex="-1" @ref="_detailTitle">@DetailLabel</h2>
+        </header>
+        @if (DetailOpen || KeepDetailOnDesktop) { @Detail }
+        else if (Empty is not null) { @Empty }
+        else { <p>یک مورد را از فهرست انتخاب کنید.</p> }
+    </div>
+</section>
+
+@code {
+    [Parameter] public string Label { get; set; } = "نمای فهرست و جزئیات";
+    [Parameter] public string MasterLabel { get; set; } = "فهرست";
+    [Parameter] public string DetailLabel { get; set; } = "جزئیات";
+    [Parameter] public bool DetailOpen { get; set; }
+    [Parameter] public bool KeepDetailOnDesktop { get; set; }
+    [Parameter] public EventCallback<bool> DetailOpenChanged { get; set; }
+    [Parameter] public bool MoveFocusOnOpen { get; set; }
+    [Parameter, EditorRequired] public RenderFragment Master { get; set; } = default!;
+    [Parameter] public RenderFragment? Detail { get; set; }
+    [Parameter] public RenderFragment? Empty { get; set; }
+    private bool _lastOpen, _initialized, _focusDetail, _focusMaster, _returnRequested;
+    private ElementReference _masterTitle, _detailTitle;
+
+    protected override void OnParametersSet()
+    {
+        if (_initialized && MoveFocusOnOpen)
+        {
+            if (DetailOpen && !_lastOpen) _focusDetail = true;
+            if (!DetailOpen && _lastOpen) _focusMaster = true;
+        }
+        _lastOpen = DetailOpen;
+        _initialized = true;
+    }
+
+    private async Task BackAsync()
+    {
+        _returnRequested = true;
+        await DetailOpenChanged.InvokeAsync(false); // Parent may veto leaving a dirty or busy editor.
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (_focusDetail && DetailOpen) await _detailTitle.FocusAsync(preventScroll: true);
+            if ((_returnRequested || _focusMaster) && !DetailOpen) await _masterTitle.FocusAsync(preventScroll: true);
+        }
+        catch (JSDisconnectedException) { }
+        finally { _focusDetail = _focusMaster = _returnRequested = false; }
+    }
+}

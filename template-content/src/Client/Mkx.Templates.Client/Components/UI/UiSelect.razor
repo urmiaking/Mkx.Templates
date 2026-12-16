@@ -5,7 +5,7 @@
     <label for="@_id">@Label</label>
     <div class="ui-select-control">
         <select @key="Placeholder" class="ui-custom-select" id="@_id" value="@BindConverter.FormatValue(Value)" @onchange="Changed"
-                disabled="@Disabled" aria-invalid="@(!string.IsNullOrEmpty(_error))"
+                disabled="@Disabled" aria-invalid="@(!string.IsNullOrEmpty(DisplayedError))"
                 aria-describedby="@(_id + "-error")">
             <button type="button" class="ui-select-trigger"><selectedcontent></selectedcontent></button>
             @if (ShowPlaceholder)
@@ -16,13 +16,14 @@
         </select>
         <span class="ui-select-chevron" aria-hidden="true"><UiIcon Icon="expand" /></span>
     </div>
-    <span class="ui-field-error" id="@(_id + "-error")">@_error</span>
+    <span class="ui-field-error" id="@(_id + "-error")" role="@(string.IsNullOrEmpty(DisplayedError) ? null : "alert")">@DisplayedError</span>
 </div>
 
 @code {
     private readonly string _id = "select-" + Guid.NewGuid().ToString("N");
     private string? _error;
     [CascadingParameter] private UiForm? Form { get; set; }
+    [CascadingParameter] private EditContext? EditContext { get; set; }
     [Parameter] public T? Value { get; set; }
     [Parameter] public EventCallback<T> ValueChanged { get; set; }
     [Parameter] public Expression<Func<T>>? For { get; set; }
@@ -31,7 +32,17 @@
     [Parameter] public bool ShowPlaceholder { get; set; } = true;
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
-    protected override void OnInitialized() => Form?.Register(ValidateAsync);
+    private string? DisplayedError => _error ?? (For is null || EditContext is null
+        ? null
+        : string.Join(" ", EditContext.GetValidationMessages(FieldIdentifier.Create(For))));
+
+    protected override void OnInitialized()
+    {
+        Form?.Register(ValidateAsync);
+        if (EditContext is not null) EditContext.OnValidationStateChanged += ValidationChanged;
+    }
+
+    private void ValidationChanged(object? sender, ValidationStateChangedEventArgs args) => InvokeAsync(StateHasChanged);
     private async Task Changed(ChangeEventArgs e)
     {
         if (Disabled) return;
@@ -39,6 +50,7 @@
         {
             _error = null;
             await ValueChanged.InvokeAsync(value!);
+            if (For is not null) EditContext?.NotifyFieldChanged(FieldIdentifier.Create(For));
         }
     }
     private async Task<bool> ValidateAsync()
@@ -48,5 +60,9 @@
         StateHasChanged();
         return string.IsNullOrEmpty(_error);
     }
-    public void Dispose() => Form?.Unregister(ValidateAsync);
+    public void Dispose()
+    {
+        Form?.Unregister(ValidateAsync);
+        if (EditContext is not null) EditContext.OnValidationStateChanged -= ValidationChanged;
+    }
 }
