@@ -1,0 +1,42 @@
+name: Publish Mkx developer tool
+on:
+  push:
+    tags: ['mkx-tools-v*']
+permissions:
+  contents: read
+jobs:
+  verify:
+    uses: ./.github/workflows/verify-tools.yml
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '11.0.x'
+      - name: NuGet login via OIDC
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: mskhodadadi
+      - name: Check independent version and push tool
+        shell: pwsh
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: |
+          $expected = $env:GITHUB_REF_NAME -replace '^mkx-tools-v', ''
+          if ($expected -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') { throw 'Invalid tool tag.' }
+          [xml]$project = Get-Content -LiteralPath tools/Mkx.Tools/Mkx.Tools.csproj -Raw
+          if ($project.Project.PropertyGroup.Version -ne $expected) { throw 'Tool tag and package version differ.' }
+          if (-not $env:NUGET_API_KEY) { throw 'NuGet release credential is not configured.' }
+          dotnet pack tools/Mkx.Tools/Mkx.Tools.csproj -c Release -o tool-artifacts
+          if ($LASTEXITCODE -ne 0) { throw 'Tool pack failed.' }
+          $package = Get-ChildItem -LiteralPath tool-artifacts -Filter "Mkx.Tools.$expected.nupkg" | Select-Object -First 1
+          if (-not $package) { throw 'Expected tool package was not created.' }
+          dotnet nuget push $package.FullName --api-key $env:NUGET_API_KEY --source https://api.nuget.org/v3/index.json --skip-duplicate
+          if ($LASTEXITCODE -ne 0) { throw 'Tool publication failed.' }

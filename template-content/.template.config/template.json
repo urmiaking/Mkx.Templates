@@ -39,6 +39,7 @@
     {
       "source": "./",
       "target": "./",
+      "copyOnly": ["mkx.project.json"],
       "modifiers": [
         {
           "condition": "(!IncludeSample)",

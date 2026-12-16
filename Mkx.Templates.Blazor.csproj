@@ -6,11 +6,13 @@
     <PackageVersion>2.0.32</PackageVersion>
     <Title>Mkx Blazor Solution Template</Title>
     <Authors>Mkx</Authors>
-    <Description>Visual Studio / dotnet new template for a Blazor solution using .NET 11 and .slnx.</Description>
+    <Description>Create a .NET 11 Blazor solution with Persian RTL UI, ASP.NET Core Identity, SQL Server, PWA support, and an optional tested CRUD example.</Description>
     <PackageTags>dotnet-new;templates;blazor;slnx;net11</PackageTags>
     
     <TargetFramework>net11.0</TargetFramework>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReadmeFile>NUGET.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/urmiaking/Mkx.Templates</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/urmiaking/Mkx.Templates</RepositoryUrl>
     <PackageIcon>icon.png</PackageIcon>
     <IncludeContentInPack>true</IncludeContentInPack>
     <IncludeBuildOutput>false</IncludeBuildOutput>
@@ -21,7 +23,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="NUGET.md" Pack="true" PackagePath="\" />
     <None Include="icon.png" Pack="true" PackagePath="\" />
     <!-- Include all files in template-content/ under content/ in the nuget package -->
     <Content Include="template-content\**\*" Exclude="template-content\**\bin\**;template-content\**\obj\**;template-content\**\TestResults\**;template-content\**\.vs\**;template-content\**\.git\**;template-content\**\node_modules\**;template-content\**\artifacts\**;template-content\**\*.user;template-content\**\*.pfx;template-content\**\*.log;template-content\**\appsettings.Local.json;template-content\**\appsettings.Push.local.json;template-content\**\.env;template-content\**\.env.*" PackagePath="content/%(RecursiveDir)%(Filename)%(Extension)" />

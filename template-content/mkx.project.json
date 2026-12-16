@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "template": "Mkx.Templates.Blazor",
+  "toolCompatibility": "0.1",
+  "verification": [
+    {
+      "id": "SampleItems",
+      "paths": [
+        "src/**/SampleItem*",
+        "src/**/SampleItem*/**",
+        "src/**/ISampleItem*"
+      ],
+      "testClasses": [
+        "DomainAndContractsTests",
+        "ApiTests"
+      ]
+    },
+    {
+      "id": "NativeForm",
+      "paths": [
+        "src/**/UiForm.razor*",
+        "src/**/UiTextField.razor*",
+        "src/**/UiNumberField.razor*"
+      ],
+      "testClasses": [
+        "NativeFormTests"
+      ]
+    },
+    {
+      "id": "Pickers",
+      "paths": [
+        "src/**/UiPersianDatePicker.razor*",
+        "src/**/UiTimePicker.razor*"
+      ],
+      "testClasses": [
+        "NativeFormTests"
+      ],
+      "nodeTests": [
+        "Tests/browser/ui-picker.test.mjs"
+      ]
+    },
+    {
+      "id": "PickerScript",
+      "paths": [
+        "src/**/ui-picker.js"
+      ],
+      "nodeTests": [
+        "Tests/browser/ui-picker.test.mjs"
+      ]
+    },
+    {
+      "id": "FilePicker",
+      "paths": [
+        "src/**/ui-file-upload.js"
+      ],
+      "nodeTests": [
+        "Tests/browser/ui-file-upload.test.mjs"
+      ]
+    },
+    {
+      "id": "Appearance",
+      "paths": [
+        "src/**/appearance.js"
+      ],
+      "nodeTests": [
+        "Tests/browser/appearance.test.mjs"
+      ]
+    },
+    {
+      "id": "DeveloperSignature",
+      "paths": [
+        "src/**/developer-signature.js"
+      ],
+      "nodeTests": [
+        "Tests/browser/developer-signature.test.mjs"
+      ]
+    }
+  ],
+  "features": [
+    {
+      "name": "SampleItems",
+      "paths": [
+        "src/**/SampleItem*",
+        "src/**/SampleItem*/**",
+        "src/**/ISampleItem*"
+      ],
+      "guides": [
+        "docs/ai/DEVELOPMENT_GUIDE.md",
+        "docs/ai/FEATURE_CHECKLIST.md"
+      ]
+    },
+    {
+      "name": "OfflinePwa",
+      "paths": [
+        "src/**/offline*",
+        "src/**/Offline*/**",
+        "src/**/service-worker*",
+        "Tests/browser/pwa.test.mjs"
+      ],
+      "guides": [
+        "docs/ai/OFFLINE.md"
+      ]
+    },
+    {
+      "name": "Authorization",
+      "paths": [
+        "src/**/Authorization/**",
+        "Tests/**/ApiTests.cs"
+      ],
+      "guides": [
+        "docs/ai/AUTHENTICATION.md"
+      ]
+    },
+    {
+      "name": "AuditTrail",
+      "paths": [
+        "src/**/Auditing/**",
+        "src/**/AuditTrail*",
+        "Tests/**/AuditTrailTests.cs"
+      ],
+      "guides": [
+        "docs/ai/AUDIT_TRAIL.md"
+      ]
+    },
+    {
+      "name": "Appearance",
+      "paths": [
+        "src/**/appearance.js",
+        "src/**/Appearance*",
+        "Tests/browser/appearance.test.mjs"
+      ],
+      "guides": [
+        "docs/ai/UI_GUIDE.md",
+        "docs/ai/COMPONENTS.md"
+      ]
+    }
+  ]
+}

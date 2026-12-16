@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "entity": "CatalogRule",
+  "collection": "CatalogRules",
+  "route": "catalog-rules",
+  "label": "قواعد کاتالوگ",
+  "operations": ["list", "get", "create", "update"],
+  "concurrency": false,
+  "ui": { "enabled": true, "navigation": false, "columns": ["Caption", "EffectiveOn", "Weight"] },
+  "permissions": { "mode": "dedicated" },
+  "fields": [
+    { "name": "Caption", "type": "string", "label": "عنوان", "required": true, "maxLength": 80, "search": true, "sort": true },
+    { "name": "EffectiveOn", "type": "date", "label": "تاریخ اثر", "required": true, "sort": true, "filter": true },
+    { "name": "Weight", "type": "decimal", "label": "وزن", "min": 0.25, "max": 20, "filter": true },
+    { "name": "ParentId", "type": "reference", "label": "شناسهٔ والد", "reference": { "entity": "CatalogRule" } },
+    { "name": "Notes", "type": "string", "label": "توضیحات", "maxLength": 400, "lines": 3 }
+  ]
+}
