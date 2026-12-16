@@ -1,5 +1,30 @@
 # Verification and definition of done
 
+## Daily or release? Decide from the diff
+
+Default to daily development. Select evidence for the changed behavior and its risks, not for every technology in a feature. This adapts Yarat's daily/release distinction; the full verification script and existing tests are unchanged.
+
+| Change | Daily verification |
+|---|---|
+| Read-only or documentation | Review the affected content, links and diff. No application build/test. |
+| Text, isolated CSS/assets or non-behavioral markup | Review the diff and affected visual path if available. Build only if generated Razor/C# can change. |
+| Ordinary feature, bug, API, UI or test | One incremental Debug build of the affected graph, then focused tests. An affected test project build already covers its dependencies. |
+| JS/browser helper | Relevant existing Node test(s); don't add unrelated .NET/browser suites. |
+| Authorization, persistence, PWA or shared runtime | Explicit allow/deny, migration/model/script, offline/update or other necessary checks. Escalate to full when impact is broad or unknown; module-specific risk alone does not make every unrelated test relevant. |
+
+Build once; use --no-build only against matching configuration and current, successfully built inputs. Use --no-restore only if restore assets are current. Re-use successful checks on unchanged inputs. Require nonzero actual tests. On failure rerun the smallest affected check after fixing it. Report unavailable checks without implying they passed.
+
+Full Release verification is required for publication, explicitly requested full runs, and cross-cutting change when targeted evidence is insufficient. Use scripts/verify.ps1 for the generated solution; maintainers use scripts/verify-template.ps1 for the package and both generated variants. Do not precede or follow a full run with duplicate builds/tests without a reason.
+
+## Pick the cheapest route that proves the change
+
+- Known documentation or a known isolated path: read the diff and run the relevant native check directly. When the solution needs no build/test, do not call Mkx merely to confirm that.
+- Typical mapped work: run `mkx verify --smart` once if the tool is installed. Use `--file` for an explicit, complete list of relevant existing paths; it does not inspect the rest of Git. Otherwise use the worktree (and `--base REF` when the committed range also matters). Use `--plan` only when scope, risk or a handoff needs inspection. Planning does not execute checks.
+- Ambiguous, missing or moved inputs, unresolved test mapping, unavailable Git without explicit paths, or cross-cutting auth/EF/PWA/shared configuration: do not infer that a narrow check is enough. Smart escalates incomplete input knowledge to a full run and stops if it discovers an unresolved merge conflict. For work that clearly requires a full run, invoke it directly; plain `mkx verify --full` skips diff and project-graph discovery.
+- For template releases use the repository package gate directly. It already verifies the source and both generated variants. For a production application use the required Release workflow and separately exercise relevant authorization, database and browser behavior. A full Debug run is not a Release run.
+
+A plan, `review-only` or `no-changes` result is not a passing build. A failed or unmapped focused test must be fixed or escalated explicitly, not hidden by automatic repeat. Do not reuse evidence after changing its inputs or configuration. If Mkx is unavailable, follow the same policy with native tools.
+
 Palette regressions exercise all four palettes in light/dark, contrast, circular new-snapshot reveals and suppression of competing transitions, mode/palette persistence, mouse and real browser touch-event dragging, drag-vs-click separation, saved position after reload, viewport clamping, keyboard placement, close-animation reversal, Escape/focus restoration, light dismiss, reduced motion and 320/375px sheet placement. Mobile action bounds have equal 44px targets and 8px spacing. Screenshots remain outside the template package; browser touch emulation is not a physical-device performance measurement. Mobile touch regression also disables pointer capture, drags slowly beyond the hit box, checks that the page does not scroll, and verifies a subsequent tap opens once. Visibility coverage checks hiding from the sheet, focus handoff, persistence on reload, desktop availability, text-free four-swatch navigation at 320/375px, shared selection and restoring the tab from navigation.
 
 ```powershell

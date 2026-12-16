@@ -1,0 +1,22 @@
+name: Verify Mkx developer tool
+on:
+  pull_request:
+    paths: ['tools/**', 'template-content/**', '.github/workflows/*tools.yml', 'scripts/verify-tools.ps1']
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '11.0.x'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Verify packed tool and generated projects
+        shell: pwsh
+        run: ./scripts/verify-tools.ps1 -ScaffoldSmoke

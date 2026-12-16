@@ -14,6 +14,7 @@ This repository is designed to be extended by coding agents. This file is the en
 When code and documentation disagree, inspect current code and verify behavior. Do not blindly reproduce stale documentation. Update the authoritative documentation when stable behavior or conventions change.
 
 ## Required Preflight
+If the path or symbol is known, open the file or use a narrow `rg` search. Do not install/run Mkx or build an index just to start a task. Use the optional context finder only when a direct search does not establish the relevant files.
 Before creating an abstraction, service, component, route, policy, DTO, helper, exception, repository, specification, or CSS class, search for an existing equivalent and inspect the nearest reference implementation. Keep changes focused.
 
 ## Documentation Map
@@ -86,13 +87,7 @@ Policy-based authorization is preferred for capabilities. Adding a policy normal
 Read [OFFLINE.md](docs/ai/OFFLINE.md) before adding cacheable reads, changing startup/authentication, or changing the Service Worker. Preserve the real workspace, network-first reads, explicit endpoint opt-in, scope and invalidation. Never fabricate offline write success or cache credentials.
 
 ## Verification
-A task is not complete merely because code was written. Follow [VERIFICATION.md](docs/ai/VERIFICATION.md).
-
-```powershell
-dotnet build Mkx.Templates.slnx
-dotnet test --solution Mkx.Templates.slnx
-./scripts/verify.ps1
-```
+A task is not complete merely because code was written. Follow [VERIFICATION.md](docs/ai/VERIFICATION.md): daily changes use one incremental Debug build and focused relevant tests; documentation-only changes require review, not builds. Use the full Release verification script for publication, an explicit full-test request, or cross-cutting risk that focused checks cannot cover. When installed, use `mkx verify --smart` for mapped daily work, or `--plan` if the scope needs review. Do not run both by default or sandwich a release gate between duplicate builds.
 
 Never claim a build, test, migration, runtime or browser check passed unless actually executed. If blocked, report the exact blocker.
 

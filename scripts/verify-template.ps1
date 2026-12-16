@@ -6,6 +6,16 @@ $packageOutput = Join-Path $verification "packages"
 $hive = Join-Path $verification "hive"
 $generated = Join-Path $verification "Acme.Starter"
 $minimal = Join-Path $verification "Acme.Minimal"
+function Assert-GeneratedBoundary([string]$Directory) {
+    $contract = Join-Path $Directory 'mkx.project.json'
+    if (-not (Test-Path -LiteralPath $contract)) { throw 'Missing optional tool contract.' }
+    $data = Get-Content -LiteralPath $contract -Raw | ConvertFrom-Json
+    if ($data.template -cne 'Mkx.Templates.Blazor' -or $data.schemaVersion -ne 1) { throw 'Template provenance was rewritten during generation.' }
+    foreach ($forbidden in @('ROADMAP.md','tools','benchmarks','.github','scripts/verify-tools.ps1')) {
+        if (Test-Path -LiteralPath (Join-Path $Directory $forbidden)) { throw "Maintainer-only artifact leaked into generated application: $forbidden" }
+    }
+}
+
 Push-Location $root
 try {
     & ./template-content/scripts/verify.ps1 -Configuration $Configuration
@@ -16,9 +26,9 @@ try {
     $zip = [IO.Compression.ZipFile]::OpenRead($package.FullName)
     try {
         $entries = @($zip.Entries | ForEach-Object FullName)
-        $forbidden = $entries | Where-Object { $_ -match '/(bin|obj|TestResults|node_modules|artifacts|\.vs|\.git)/|/(appsettings\.Local\.json|\.env)$|\.(user|pfx|log)$|/\.env\.(?!example$)' }
+        $forbidden = $entries | Where-Object { $_ -match '/(bin|obj|TestResults|node_modules|artifacts|\.vs|\.git)/|/(appsettings\.Local\.json|\.env)$|\.(user|pfx|log)$|/\.env\.(?!example$)' -or $_ -match '^content/(ROADMAP\.md|tools/|benchmarks/|\.github/|scripts/verify-tools\.ps1)' }
         if ($forbidden) { throw "Unexpected package entries: $($forbidden -join ', ')" }
-        foreach ($required in @('content/AGENTS.md','content/docs/ai/AUDIT_TRAIL.md','content/docs/ai/OFFLINE.md','content/Tests/browser/offline-store.test.mjs','content/src/Server/Mkx.Templates.Server/wwwroot/js/offline-config.js','content/src/Server/Mkx.Templates.Server/wwwroot/js/offline-store.js','content/src/Server/Mkx.Templates.Server/wwwroot/js/offline-client.js','content/README.md','content/Directory.Packages.props','content/.env.example','content/scripts/verify.ps1','content/src/Server/Mkx.Templates.Server/wwwroot/fonts/IRANSANS/IRANSANS-font-face.css','content/src/Server/Mkx.Templates.Server/wwwroot/fonts/IRANSANS/woff2/IRANSansWeb(FaNum)_Medium.woff2','content/src/Server/Mkx.Templates.Server/wwwroot/fonts/Google/google-fonts.css')) {
+        foreach ($required in @('content/AGENTS.md','content/mkx.project.json','content/docs/ai/AUDIT_TRAIL.md','content/docs/ai/OFFLINE.md','content/Tests/browser/offline-store.test.mjs','content/src/Server/Mkx.Templates.Server/wwwroot/js/offline-config.js','content/src/Server/Mkx.Templates.Server/wwwroot/js/offline-store.js','content/src/Server/Mkx.Templates.Server/wwwroot/js/offline-client.js','content/README.md','content/Directory.Packages.props','content/.env.example','content/scripts/verify.ps1','content/src/Server/Mkx.Templates.Server/wwwroot/fonts/IRANSANS/IRANSANS-font-face.css','content/src/Server/Mkx.Templates.Server/wwwroot/fonts/IRANSANS/woff2/IRANSansWeb(FaNum)_Medium.woff2','content/src/Server/Mkx.Templates.Server/wwwroot/fonts/Google/google-fonts.css')) {
             if ($required -notin $entries) { throw "Package is missing $required" }
         }
         foreach ($settings in $zip.Entries | Where-Object { $_.FullName -match '/appsettings(?:\.[^/]+)?\.json$' }) {
@@ -34,6 +44,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Isolated installation failed." }
     dotnet new mkx-blazor -n Acme.Starter -o $generated --debug:custom-hive $hive --no-update-check
     if ($LASTEXITCODE -ne 0) { throw "Instantiation failed." }
+    Assert-GeneratedBoundary $generated
     if (-not (Test-Path -LiteralPath (Join-Path $generated '.env.example'))) { throw "Generated configuration example is missing." }
     foreach ($font in @('IRANSANS/IRANSANS-font-face.css','IRANSANS/woff2/IRANSansWeb(FaNum)_Medium.woff2','Google/google-fonts.css')) {
         if (-not (Test-Path -LiteralPath (Join-Path $generated "src/Server/Acme.Starter.Server/wwwroot/fonts/$font"))) { throw "Generated font is missing: $font" }
@@ -51,6 +62,7 @@ try {
     if (-not (Test-Path -LiteralPath (Join-Path $generated 'src/Core/Acme.Starter.Domain/SampleItemAggregate/SampleItem.cs'))) { throw "Default generation lost the SampleItem reference." }
     dotnet new mkx-blazor -n Acme.Minimal -o $minimal --IncludeSample false --debug:custom-hive $hive --no-update-check
     if ($LASTEXITCODE -ne 0) { throw "Instantiation without sample failed." }
+    Assert-GeneratedBoundary $minimal
     $minimalSources = Get-ChildItem -LiteralPath (Join-Path $minimal 'src') -Recurse -File | Where-Object { $_.Extension -in '.cs', '.razor' }
     foreach ($file in $minimalSources) {
         $source = Get-Content -LiteralPath $file.FullName -Raw

@@ -38,3 +38,7 @@ Both variants retain the test project and shared offline PWA infrastructure, inc
 Pushes to `master` run template verification and publish `2.0.<workflow-run-number>` to NuGet after verification succeeds. The packaging project supplies version `2.0.32` for local builds. Pull requests run verification without publishing.
 
 NuGet Trusted Publishing authorizes `urmiaking/Mkx.Templates`, `publish.yml` and the `production` environment for the package owner `mskhodadadi`. The publish job exchanges a GitHub OIDC token for a short-lived NuGet key.
+
+## Optional maintainer tooling
+
+[Mkx.Tools](tools/README.md) is a separate, opt-in SDK tool for verification, feature scaffolding, architecture checks and bounded agent context. It has independent releases and is not part of generated application runtime or the template package.

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "entity": "WarehouseBin",
+  "collection": "WarehouseBins",
+  "route": "warehouse-bins",
+  "label": "قفسه‌های انبار",
+  "operations": ["list", "get", "create", "update", "delete"],
+  "concurrency": true,
+  "audit": true,
+  "ui": { "enabled": true, "navigation": true, "columns": ["Name", "ShelfCode", "Capacity", "IsActive"] },
+  "fields": [
+    { "name": "Name", "type": "string", "label": "نام", "required": true, "maxLength": 120, "search": true, "sort": true },
+    { "name": "ShelfCode", "type": "string", "label": "کد قفسه", "maxLength": 40, "search": true, "filter": true },
+    { "name": "Capacity", "type": "integer", "label": "ظرفیت", "required": true, "min": 0, "max": 2000, "sort": true },
+    { "name": "IsActive", "type": "boolean", "label": "فعال", "required": true, "filter": true }
+  ]
+}

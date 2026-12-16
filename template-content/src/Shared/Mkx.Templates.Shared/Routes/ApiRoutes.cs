@@ -2,6 +2,11 @@ namespace Mkx.Templates.Shared.Routes;
 
 public static class ApiRoutes
 {
+    public static class Push
+    {
+        public const string Base = "/api/push";
+    }
+
 #if (IncludeSample)
     public class SampleItems
     {

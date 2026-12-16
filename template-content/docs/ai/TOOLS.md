@@ -1,5 +1,15 @@
 # Commands
 
+Select appropriate checks using [VERIFICATION.md](VERIFICATION.md); the full commands below are not required for every daily change. For an ordinary task start with an incremental Debug build (or its test project), then use the existing test runner selectors and --no-build only against current matching artifacts.
+
+Prefer the known path or a narrow `rg` query first. The independent Mkx .NET tool is optional; do not install it for ordinary tasks just to satisfy a ritual. If already pinned:
+
+- `mkx context --feature NAME --json` is a small list of locations when the path is unclear. Open only relevant source. `--changed` summarizes the diff instead of indexing source. Use `--details` only when the extra roles, guides or verification mappings would help.
+- `mkx verify --smart` is a mapped daily check. Use `--plan` when a decision needs review, not as a required call before every run. Use `--full` directly when required.
+- `mkx guard` helps when changing layer dependencies, API routes, policies or DI. It is not a business authorization verifier. `mkx doctor` diagnoses setup, not each edit.
+
+`mkx.project.json` contains optional bounded role, feature and test mapping data, not executable commands. The generated app never installs the tool or requires an index.
+
 Run from the generated root unless stated otherwise. Prefer rg/rg --files for discovery. Paths in commands point at executable reference files; inspect them before introducing equivalents.
 
 ```powershell

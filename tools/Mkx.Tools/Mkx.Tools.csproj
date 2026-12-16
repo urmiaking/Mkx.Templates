@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>mkx</ToolCommandName>
+    <PackageId>Mkx.Tools</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>Mkx</Authors>
+    <Description>Optional local developer tooling for Mkx-generated solutions: verification, feature scaffolding, and agent context.</Description>
+    <PackageTags>mkx;dotnet-tool;blazor;developer-tooling</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/urmiaking/Mkx.Templates</RepositoryUrl>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mkx.Tools.Tests" />
+    <None Include="../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

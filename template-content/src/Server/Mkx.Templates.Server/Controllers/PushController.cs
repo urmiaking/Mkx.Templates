@@ -10,7 +10,7 @@ namespace Mkx.Templates.Server.Controllers;
 
 [ApiController]
 [Authorize]
-[Route("/api/push")]
+[Route(Mkx.Templates.Shared.Routes.ApiRoutes.Push.Base)]
 public sealed class PushController(PushSubscriptionService subscriptions, UserManager<AppUser> users)
     : ApiControllerBase
 {
