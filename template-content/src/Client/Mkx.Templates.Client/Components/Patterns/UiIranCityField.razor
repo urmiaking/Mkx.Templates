@@ -1,0 +1,147 @@
+@using Microsoft.AspNetCore.Components.Web.Virtualization
+@implements IDisposable
+
+@if (ReadPage is null)
+{
+    <UiRemoteAutocomplete TValue="string" Label="@Label" Placeholder="نام شهر، استان یا شهرستان"
+                          Value="@Selected" ValueChanged="ChangedAsync" Search="FindAsync"
+                          SourceKey="@Catalog" Disabled="@Disabled" MinCharacters="0" Limit="@Limit" />
+}
+else
+{
+    <div class="adaptive-city-field">
+        <span id="@_labelId">@Label</span>
+        <button type="button" aria-labelledby="@(_labelId + " " + _valueId)" aria-haspopup="dialog"
+                disabled="@Disabled" @onclick="Open">
+            <UiIcon Icon="map-pin" />
+            <span id="@_valueId">
+                <strong>@(Selected?.Label ?? "جست‌وجو و انتخاب شهر")</strong>
+                @if (Selected?.Detail is { Length: > 0 } area) { <small>@area</small> }
+            </span>
+            <UiIcon Icon="expand" />
+        </button>
+    </div>
+    @if (_open)
+    {
+        <UiModal Title="@($"انتخاب {Label}")" OnClose="Close">
+            <div class="ui-dialog-content adaptive-city-dialog">
+                <UiTextField Label="جست‌وجوی شهر" Placeholder="نام شهر، استان یا شهرستان" Value="@_query"
+                             ValueChanged="NewQuery" InputType="InputType.Search" LeadingIcon="search"
+                             MaxLength="100" DebounceInterval="200" autofocus />
+                @if (_error)
+                {
+                    <UiAlert Tone="Severity.Error">دریافت شهرها ممکن نشد.
+                        <UiButton OnClick="Retry" StartIcon="refresh">تلاش دوباره</UiButton>
+                    </UiAlert>
+                }
+                else if (_total is { } count)
+                {
+                    <p class="adaptive-city-caption" role="status">@count.ToString("N0") نتیجه <span>استان و شهرستان در ردیف هر شهر آمده است</span></p>
+                }
+                else { <p class="adaptive-city-caption" role="status">در حال دریافت شهرها…</p> }
+
+                <div @key="_revision" class="adaptive-city-scroll" tabindex="0" aria-label="نتایج جست‌وجوی شهر" data-testid="city-picker-scroll">
+                    <Virtualize TItem="UiSearchOption<string>" ItemsProvider="GetWindowAsync" ItemSize="58" OverscanCount="2"
+                                ItemComparer="CityIdentity">
+                        <ItemContent Context="entry">
+                            <button class="adaptive-city-option" type="button" aria-pressed="@(entry.Value == Value ? "true" : "false")"
+                                    data-testid="city-picker-row" @onclick="() => ChooseAsync(entry)">
+                                <UiIcon Icon="map-pin" />
+                                <span><strong>@entry.Label</strong><small>@entry.Detail</small></span>
+                                @if(entry.Value == Value) { <UiIcon Icon="check" /> }
+                            </button>
+                        </ItemContent>
+                        <Placeholder><div class="adaptive-city-skeleton" aria-hidden="true"></div></Placeholder>
+                        <EmptyContent>
+                            @if (!_error && _total == 0)
+                            {
+                                <UiEmptyState Title="شهری پیدا نشد" Description="نام شهر، استان یا شهرستان دیگری را امتحان کنید." />
+                            }
+                        </EmptyContent>
+                    </Virtualize>
+                </div>
+            </div>
+            <footer class="ui-dialog-actions"><UiButton Variant="Variant.Outlined" OnClick="Close">انصراف</UiButton></footer>
+        </UiModal>
+    }
+}
+
+@code {
+    [Parameter] public UiIranCityDirectory Catalog { get; set; } = UiIranCityDirectory.Empty;
+    [Parameter] public string Label { get; set; } = "شهر";
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+    [Parameter] public UiSearchOption<string>? CurrentOption { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public int Limit { get; set; } = 20;
+    // This source must apply the text query and pagination before returning rows.
+    [Parameter] public Func<string, int, int, CancellationToken, ValueTask<UiDataWindow<UiSearchOption<string>>>>? ReadPage { get; set; }
+
+    private static readonly IEqualityComparer<UiSearchOption<string>> CityIdentity = EqualityComparer<UiSearchOption<string>>.Create(
+        (a, b) => StringComparer.Ordinal.Equals(a?.Value, b?.Value), row => StringComparer.Ordinal.GetHashCode(row.Value));
+    private readonly string _labelId = "mkx-city-label-" + Guid.NewGuid().ToString("N");
+    private readonly string _valueId = "mkx-city-value-" + Guid.NewGuid().ToString("N");
+    private UiSearchOption<string>? _picked;
+    private string _query = "";
+    private int _revision;
+    private int? _total;
+    private bool _open, _error, _disposed;
+    private UiSearchOption<string>? Selected => Value is null ? null :
+        CurrentOption?.Value == Value ? CurrentOption : _picked?.Value == Value ? _picked :
+        Catalog.Find(Value) ?? new UiSearchOption<string>(Value, Value);
+
+    private Task ChangedAsync(UiSearchOption<string>? option) => ValueChanged.InvokeAsync(option?.Value);
+    private ValueTask<IReadOnlyList<UiSearchOption<string>>> FindAsync(UiSearchRequest request, CancellationToken cancellation)
+        => ValueTask.FromResult(Catalog.Search(request.Query, request.Limit, cancellation));
+
+    private void Open() { if (!Disabled) { _query = ""; Reset(); _open = true; } }
+    private void Close() { _open = false; _revision++; }
+    private void Retry() => Reset();
+    private void NewQuery(string query)
+    {
+        query = query.Trim();
+        if (_query == query) return;
+        _query = query;
+        Reset();
+    }
+    private void Reset() { _revision++; _error = false; _total = null; }
+    private async Task ChooseAsync(UiSearchOption<string> entry)
+    {
+        _picked = entry;
+        Close();
+        await ValueChanged.InvokeAsync(entry.Value);
+    }
+
+    private async ValueTask<ItemsProviderResult<UiSearchOption<string>>> GetWindowAsync(ItemsProviderRequest request)
+    {
+        var source = ReadPage;
+        if (source is null) return new([], 0);
+        var revision = _revision;
+        var query = _query;
+        try
+        {
+            var window = await UiVirtualWindow.ReadAsync(request, (skip, take, cancellation) => source(query, skip, take, cancellation), chunkSize: 24);
+            if (Current(revision, request.CancellationToken) && _total != window.TotalItemCount)
+            {
+                _total = window.TotalItemCount;
+                await InvokeAsync(StateHasChanged);
+            }
+            return window;
+        }
+        catch (OperationCanceledException) when (request.CancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception)
+        {
+            if (Current(revision, request.CancellationToken))
+            {
+                _error = true;
+                await InvokeAsync(StateHasChanged);
+            }
+            return new([], 0);
+        }
+    }
+
+    private bool Current(int revision, CancellationToken token) =>
+        !_disposed && _open && revision == _revision && !token.IsCancellationRequested;
+
+    public void Dispose() => _disposed = true;
+}

@@ -1,0 +1,14 @@
+.adaptive-steps { display: flex; flex-wrap: wrap; gap: .45rem; margin: 0; padding: 0; list-style: none; }
+.adaptive-steps :is(button,.adaptive-steps__item) {
+    display: flex; align-items: center; gap: .45rem; min-block-size: 44px; text-align: start;
+    padding: .35rem .65rem; border: 1px solid var(--ui-border, ButtonBorder); border-radius: .65rem;
+    background: transparent; color: inherit; font: inherit; overflow-wrap: anywhere;
+}
+.adaptive-steps button { cursor: pointer; }
+.adaptive-steps :is(.current,.reached) :is(button,.adaptive-steps__item), .adaptive-steps button:focus-visible { border-color: var(--ui-primary, Highlight); }
+.adaptive-steps button:focus-visible { outline: 2px solid var(--ui-primary, Highlight); }
+.adaptive-steps .current { font-weight: 700; }
+@media (max-width: 420px) {
+    .adaptive-steps { flex-direction: column; }
+    .adaptive-steps :is(button,.adaptive-steps__item) { inline-size: 100%; }
+}

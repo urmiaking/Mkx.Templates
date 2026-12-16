@@ -1,0 +1,111 @@
+<UiModal Title="@(_confirming ? "تأیید حذف دائمی" : Title)" Busy="@IsBusy" CloseOnBackdrop="false" OnClose="CancelAsync">
+    <div class="ui-dialog-content adaptive-removal">
+        @if (_confirming)
+        {
+            <div>
+                <strong tabindex="-1" @ref="_heading">«@RecordName» برای همیشه حذف شود؟</strong>
+                <p>@(DeleteDescription ?? "این عملیات قابل بازگشت نیست.")</p>
+            </div>
+        }
+        else
+        {
+            <p tabindex="-1" @ref="_heading">برای «@RecordName» یک اقدام انتخاب کنید.</p>
+            @if (CanDeactivate)
+            {
+                <UiChoiceCard Selected="@(_choice == UiRemovalAction.Deactivate)" SelectedChanged="ChooseDeactivate" Disabled="@IsBusy">
+                    <strong>غیرفعال‌سازی</strong><small>@(DeactivateDescription ?? "سوابق باقی می‌مانند.")</small>
+                </UiChoiceCard>
+            }
+            <UiChoiceCard Selected="@(_choice == UiRemovalAction.Delete && CanDelete)" SelectedChanged="ChooseDelete" Disabled="@(IsBusy || !CanDelete)">
+                <strong>حذف کامل</strong><small>@(DeleteDescription ?? "رکورد برای همیشه حذف می‌شود.")</small>
+            </UiChoiceCard>
+            @if (!CanDelete) { <p>@(DeleteBlockedReason ?? "حذف کامل در این وضعیت در دسترس نیست.")</p> }
+        }
+        @if (!string.IsNullOrWhiteSpace(Error)) { <p role="alert">@Error</p> }
+    </div>
+    <footer class="ui-dialog-actions">
+        @if (_confirming)
+        {
+            <UiButton Variant="Variant.Outlined" Disabled="@IsBusy" OnClick="Back">بازگشت</UiButton>
+            <UiButton Color="Color.Error" Disabled="@(IsBusy || !CanDelete)" OnClick="ConfirmDeleteAsync">حذف قطعی</UiButton>
+        }
+        else
+        {
+            <UiButton Variant="Variant.Outlined" Disabled="@IsBusy" OnClick="CancelAsync">انصراف</UiButton>
+            @if (_choice is { } choice)
+            {
+                <UiButton Color="@(choice == UiRemovalAction.Delete ? Color.Error : Color.Primary)"
+                          Disabled="@IsBusy" OnClick="ContinueAsync">
+                    @(choice == UiRemovalAction.Delete ? "ادامهٔ حذف" : "غیرفعال‌سازی")
+                </UiButton>
+            }
+        }
+    </footer>
+</UiModal>
+
+@code {
+    [Parameter] public string Title { get; set; } = "مدیریت حذف رکورد";
+    [Parameter, EditorRequired] public string RecordName { get; set; } = "";
+    [Parameter] public object? RecordKey { get; set; }
+    [Parameter] public bool CanDeactivate { get; set; }
+    [Parameter] public bool CanDelete { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public string? DeleteBlockedReason { get; set; }
+    [Parameter] public string? DeactivateDescription { get; set; }
+    [Parameter] public string? DeleteDescription { get; set; }
+    [Parameter] public EventCallback<UiRemovalAction> OnConfirm { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private UiRemovalAction? _choice;
+    private object? _contextKey;
+    private bool _started, _confirming, _focus, _submitting;
+    private ElementReference _heading;
+    private bool IsBusy => Busy || _submitting;
+
+    protected override void OnParametersSet()
+    {
+        var key = RecordKey ?? RecordName;
+        if (!_started || !Equals(key, _contextKey))
+        {
+            _started = true;
+            _contextKey = key;
+            _choice = null;
+            _confirming = false;
+        }
+        if (_choice == UiRemovalAction.Delete && !CanDelete || _choice == UiRemovalAction.Deactivate && !CanDeactivate)
+        {
+            _choice = null;
+            _confirming = false;
+            _focus = true;
+        }
+        if (_choice is null && CanDeactivate) _choice = UiRemovalAction.Deactivate;
+    }
+
+    private void ChooseDeactivate(bool value) { if (value && CanDeactivate && !IsBusy) _choice = UiRemovalAction.Deactivate; }
+    private void ChooseDelete(bool value) { if (value && CanDelete && !IsBusy) _choice = UiRemovalAction.Delete; }
+    private Task CancelAsync() => IsBusy ? Task.CompletedTask : OnCancel.InvokeAsync();
+    private void Back() { if (!IsBusy) { _confirming = false; _focus = true; } }
+
+    private Task ContinueAsync()
+    {
+        if (IsBusy) return Task.CompletedTask;
+        if (_choice == UiRemovalAction.Delete && CanDelete) { _confirming = _focus = true; return Task.CompletedTask; }
+        return _choice == UiRemovalAction.Deactivate && CanDeactivate ? EmitAsync(UiRemovalAction.Deactivate) : Task.CompletedTask;
+    }
+    private Task ConfirmDeleteAsync() => _confirming && CanDelete && !IsBusy ? EmitAsync(UiRemovalAction.Delete) : Task.CompletedTask;
+
+    private async Task EmitAsync(UiRemovalAction action)
+    {
+        _submitting = true;
+        try { await OnConfirm.InvokeAsync(action); }
+        finally { _submitting = false; }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focus) return;
+        _focus = false;
+        try { await _heading.FocusAsync(preventScroll: true); } catch (JSDisconnectedException) { }
+    }
+}

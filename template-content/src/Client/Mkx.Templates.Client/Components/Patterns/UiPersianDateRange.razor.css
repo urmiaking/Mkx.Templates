@@ -1,0 +1,4 @@
+.persian-range { margin: 0; min-inline-size: 0; padding: .85rem; border: 1px solid var(--ui-border, ButtonBorder); border-radius: .65rem; }
+.persian-range legend { padding-inline: .35rem; font-weight: 650; }
+.persian-range__fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; }
+.persian-range p { margin-block: .5rem; color: var(--ui-text-secondary, CanvasText); }

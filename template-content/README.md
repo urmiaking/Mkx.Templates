@@ -62,6 +62,7 @@ dotnet user-secrets remove 'BootstrapAdmin:Password' --project $server
 
 ## Make it yours
 
+- [Open the application-page recipes](docs/ai/UI_PATTERNS.md), or use the simplest native HTML and Blazor. The `/dev/components/patterns` operations workspace (Debug + Development only) shows complete workflows without adding runtime dependencies.
 - Follow [product setup](docs/ai/PROJECT_SETUP.md) to replace the title, brand mark, favicon and PWA icons.
 - If the `SampleItem` reference was included at generation, sign in and open `/sample-items` to see a complete domain, persistence, API, UI and test example. The [development guide](docs/ai/DEVELOPMENT_GUIDE.md) maps the layers. A solution generated without the sample keeps the shared infrastructure and general regression tests.
 - Run `dotnet tool restore` in the solution root to restore the local tools in `dotnet-tools.json` before using the pinned `dotnet ef` commands in the [tools guide](docs/ai/TOOLS.md).

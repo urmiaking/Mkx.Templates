@@ -20,7 +20,7 @@ public partial class MainLayout : IAsyncDisposable
     [Inject] private ILogger<MainLayout> Logger { get; set; } = default!;
     [Inject] private BrowserPushService BrowserPush { get; set; } = default!;
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
-    private bool _mobileMenuOpen, _notificationsOpen;
+    private bool _mobileMenuOpen, _notificationsOpen, _disposed;
     private ElementReference _sidebar;
     private IJSObjectReference? _module, _menu;
 
@@ -30,6 +30,7 @@ public partial class MainLayout : IAsyncDisposable
     }
     private void LocationChanged(object? sender, LocationChangedEventArgs args)
     {
+        if (_disposed) return;
         _mobileMenuOpen = false;
         _notificationsOpen = false;
         InvokeAsync(StateHasChanged);
@@ -40,22 +41,30 @@ public partial class MainLayout : IAsyncDisposable
     private void MenuKeyDown(KeyboardEventArgs args) { if (args.Key == "Escape") CloseMenu(); }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_disposed) return;
         if (firstRender)
         {
             if (Services.GetService(typeof(ConnectivityService)) is ConnectivityService connectivity) await connectivity.StartAsync();
+            if (_disposed) return;
             try
             {
-                _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/navigation.js");
-                _menu = await _module.InvokeAsync<IJSObjectReference>("bind", _sidebar);
+                var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/navigation.js");
+                if (_disposed) { await DisposeReferenceAsync(module); return; }
+                _module = module;
+                var menu = await module.InvokeAsync<IJSObjectReference>("bind", _sidebar);
+                if (_disposed) { await DisposeReferenceAsync(menu, binding: true); return; }
+                _menu = menu;
             }
             catch (JSException ex)
             {
                 Logger.LogWarning(ex, "Navigation enhancements are unavailable; the native navigation remains usable.");
             }
+            catch (JSDisconnectedException) { return; }
+            catch (ObjectDisposedException) when (_disposed) { return; }
             try
             {
                 if (AuthenticationStateTask is not null &&
-                    (await AuthenticationStateTask).User.Identity?.IsAuthenticated == true)
+                    (await AuthenticationStateTask).User.Identity?.IsAuthenticated == true && !_disposed)
                     await BrowserPush.RestoreGrantedAsync();
             }
             catch (Exception ex) when (ex is HttpRequestException or JSException or JSDisconnectedException)
@@ -63,20 +72,35 @@ public partial class MainLayout : IAsyncDisposable
                 // Push is optional: registration must never interrupt layout rendering.
             }
         }
-        if (_menu is not null)
+        if (!_disposed && _menu is { } current)
         {
-            try { await _menu.InvokeVoidAsync("update", _mobileMenuOpen); }
+            try { await current.InvokeVoidAsync("update", _mobileMenuOpen); }
             catch (JSException ex) { Logger.LogWarning(ex, "Unable to synchronize mobile navigation focus."); }
+            catch (JSDisconnectedException) { }
+            catch (ObjectDisposedException) when (_disposed) { }
         }
     }
     public async ValueTask DisposeAsync()
     {
+        if (_disposed) return;
+        _disposed = true;
         Navigation.LocationChanged -= LocationChanged;
-        try
+        var menu = _menu;
+        var module = _module;
+        _menu = null;
+        _module = null;
+        if (menu is not null) await DisposeReferenceAsync(menu, binding: true);
+        if (module is not null) await DisposeReferenceAsync(module);
+    }
+
+    private static async ValueTask DisposeReferenceAsync(IJSObjectReference value, bool binding = false)
+    {
+        if (binding)
         {
-            if (_menu is not null) { await _menu.InvokeVoidAsync("dispose"); await _menu.DisposeAsync(); }
-            if (_module is not null) await _module.DisposeAsync();
+            try { await value.InvokeVoidAsync("dispose"); }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or ObjectDisposedException) { }
         }
-        catch (JSDisconnectedException) { }
+        try { await value.DisposeAsync(); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or ObjectDisposedException) { }
     }
 }

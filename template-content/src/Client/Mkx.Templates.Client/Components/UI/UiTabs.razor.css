@@ -1,0 +1,32 @@
+.ui-tabs[data-sliding] > .ui-tabs-list {
+    position: relative; display: grid; grid-template-columns: repeat(var(--tabs-count), minmax(0, 1fr));
+    gap: 4px; isolation: isolate; min-inline-size: 0; padding: 4px;
+    border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-soft);
+}
+.ui-tabs-indicator {
+    position: absolute; z-index: -1; inset-block: 4px; pointer-events: none;
+    inset-inline-start: calc(4px + var(--tabs-index) * (100% - 4px) / var(--tabs-count));
+    inline-size: calc((100% - 4px * (var(--tabs-count) + 1)) / var(--tabs-count));
+    border: 1px solid var(--ui-border); border-radius: 10px;
+    background: var(--ui-surface); box-shadow: 0 2px 5px color-mix(in srgb, var(--ui-heading) 9%, transparent);
+    transition: inset-inline-start .25s var(--ui-motion, ease-out);
+}
+.ui-tabs[data-sliding] > .ui-tabs-list > button {
+    display: flex; align-items: center; justify-content: center; gap: .45rem;
+    min-inline-size: 0; min-block-size: 44px; padding: .35rem .4rem; border: 0;
+    background: transparent; border-radius: 10px; color: var(--ui-text-secondary);
+    font: inherit; font-size: .86rem; font-weight: 690; line-height: 1.4; text-align: center;
+    cursor: pointer; touch-action: manipulation; transition: color .18s ease, background-color .18s ease;
+}
+.ui-tabs[data-sliding] > .ui-tabs-list > button[aria-selected="true"],
+.ui-tabs[data-sliding] > .ui-tabs-list > button[aria-pressed="true"] { color: var(--ui-link); background: transparent; }
+.ui-tabs[data-sliding] > .ui-tabs-list > button:focus-visible { outline: 2px solid var(--ui-link); outline-offset: -2px; }
+@media (hover:hover) {
+    .ui-tabs[data-sliding] > .ui-tabs-list > button:not([aria-selected="true"]):hover { color: var(--ui-link); background: color-mix(in srgb, var(--ui-surface) 60%, transparent); }
+}
+@media (max-width: 540px) {
+    .ui-tabs[data-sliding] > .ui-tabs-list > button { font-size: .75rem; padding-inline: .18rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ui-tabs-indicator, .ui-tabs[data-sliding] > .ui-tabs-list > button { transition: none; }
+}

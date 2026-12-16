@@ -74,6 +74,27 @@
       "nodeTests": [
         "Tests/browser/developer-signature.test.mjs"
       ]
+    },
+    {
+      "id": "AdaptiveUiPatterns",
+      "paths": [
+        "src/**/Components/Patterns/**",
+        "src/**/Pages/Dev/Patterns/**",
+        "src/**/AdaptivePatternsPlayground.razor*",
+        "src/**/Components/UI/UiTabs.razor*",
+        "src/**/Extensions/OperationsDemoEndpoints.cs",
+        "src/**/DTOs/Development/OperationsCityLookup.cs",
+        "src/**/adaptive-ui.js",
+        "src/**/adaptive-print.css",
+        "Tests/**/AdaptivePatternTests.cs",
+        "Tests/browser/adaptive-ui.test.mjs"
+      ],
+      "testClasses": [
+        "AdaptivePatternTests"
+      ],
+      "nodeTests": [
+        "Tests/browser/adaptive-ui.test.mjs"
+      ]
     }
   ],
   "features": [
@@ -132,6 +153,22 @@
       "guides": [
         "docs/ai/UI_GUIDE.md",
         "docs/ai/COMPONENTS.md"
+      ]
+    },
+    {
+      "name": "AdaptiveUiPatterns",
+      "paths": [
+        "src/**/Components/Patterns/**",
+        "src/**/Pages/Dev/Patterns/**",
+        "src/**/AdaptivePatternsPlayground.razor*",
+        "src/**/Components/UI/UiTabs.razor*",
+        "src/**/Extensions/OperationsDemoEndpoints.cs",
+        "src/**/DTOs/Development/OperationsCityLookup.cs",
+        "src/**/adaptive-ui.js",
+        "src/**/adaptive-print.css"
+      ],
+      "guides": [
+        "docs/ai/UI_PATTERNS.md"
       ]
     }
   ]

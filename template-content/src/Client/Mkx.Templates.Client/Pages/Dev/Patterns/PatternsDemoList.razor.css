@@ -1,0 +1,46 @@
+.ops-orders-filter .ops-orders-controls { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; gap:.65rem; align-items:end; }
+.ops-orders-filter ::deep .adaptive-filters { background:transparent; padding:0; border:0; }
+.ops-orders-filter ::deep .adaptive-filters__body { margin-block-start:.65rem; }
+.ops-filter-clear { white-space:nowrap; }
+.ops-order-table { --ops-order-grid:minmax(0,1.55fr) minmax(0,.9fr) minmax(95px,.78fr) minmax(120px,.9fr) 38px; overflow:clip; }
+.ops-order-table-head,.ops-order-row { display:grid; grid-template-columns:var(--ops-order-grid); align-items:center; gap:.65rem; padding:.64rem .9rem; min-inline-size:0; }
+.ops-order-table-head { background:var(--ui-soft); border-block-end:1px solid var(--ui-border); color:var(--ops-subtle); font-size:.78rem; font-weight:670; }
+.ops-order-table ::deep .ui-card-grid { display:grid; grid-template-columns:minmax(0,1fr); padding:0; gap:0; }
+.ops-order-table ::deep .ui-record-card { border:0; border-radius:0; box-shadow:none; padding:0; min-height:0; margin:0; }
+.ops-order-table ::deep .ui-record-card:not(:last-child) { border-block-end:1px solid var(--ui-border); }
+.ops-order-table ::deep .ui-list-summary { padding:.38rem .9rem; margin:0; color:var(--ops-subtle); font-size:.75rem; }
+.ops-order-table ::deep :is(.ui-list-end,.ui-list-message,.ui-empty,.ui-list-loading-label) { padding:.65rem .9rem; }
+.ops-order-table ::deep .ui-record-skeleton { padding:.55rem .9rem; }
+.ops-order-row { min-block-size:61px; }
+.ops-order-main { display:flex; align-items:center; gap:.55rem; min-inline-size:0; }
+.ops-order-main div { min-inline-size:0; }
+.ops-order-main strong { display:block; overflow:hidden; text-overflow:ellipsis; font-size:.87rem; white-space:nowrap; }
+.ops-order-main small { display:block; text-align:start; color:var(--ops-subtle); font-size:.71rem; }
+.ops-order-symbol { display:grid; place-items:center; flex:none; inline-size:2rem; block-size:2rem; border-radius:9px; background:var(--ui-soft); color:var(--ops-accent); }
+.ops-order-symbol ::deep .ui-icon { inline-size:16px; block-size:16px; }
+.ops-order-area,.ops-order-date { color:var(--ops-subtle); font-size:.8rem; min-inline-size:0; }
+.ops-order-state { display:flex; align-items:center; gap:.25rem; flex-wrap:wrap; }
+.ops-urgent { color:var(--ui-error-text,#9b223b); font-size:.7rem; font-weight:700; }
+.ops-order-open { display:flex; align-items:center; justify-content:center; gap:.25rem; min-block-size:38px; min-inline-size:38px; border-radius:8px; border:1px solid var(--ui-border); color:var(--ops-accent); background:var(--ops-panel); cursor:pointer; font:inherit; }
+.ops-order-open:focus-visible { outline:2px solid var(--ops-accent); outline-offset:1px; }
+.ops-order-open:hover { background:var(--ui-soft); }
+.ops-order-open ::deep .ui-icon { inline-size:15px; block-size:15px; }
+.ops-mobile-label { display:none; }
+@media(max-width:730px) {
+ .ops-order-table { background:transparent; border:0; overflow:visible; }
+ .ops-order-table-head { display:none; }
+ .ops-order-table ::deep .ui-card-grid { gap:.55rem; }
+ .ops-order-table ::deep .ui-record-card { border:1px solid var(--ui-border); border-radius:11px; background:var(--ops-panel); }
+ .ops-order-table ::deep .ui-list-summary { padding-inline:0; }
+ .ops-order-row { grid-template-columns:minmax(0,1fr) auto; gap:.5rem .65rem; padding:.65rem .72rem; }
+ .ops-order-main { grid-area:1 / 1; }
+ .ops-order-state { grid-area:1 / 2; justify-content:flex-end; }
+ .ops-order-area { grid-area:2 / 1; }
+ .ops-order-date { grid-area:2 / 2; text-align:end; }
+ .ops-order-open { grid-row:3; grid-column:1/-1; justify-self:end; padding:.23rem .45rem; min-block-size:34px; font-size:.73rem; }
+ .ops-mobile-label { display:inline; margin-inline-end:.22rem; color:var(--ops-subtle); }
+ .ops-order-open .ops-mobile-label { color:inherit; }
+ .ops-orders-filter .ops-orders-controls { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .ops-filter-clear { grid-column:1/-1; justify-self:start; }
+}
+@media(max-width:360px) { .ops-order-symbol { display:none; } .ops-order-main strong { font-size:.8rem; } }

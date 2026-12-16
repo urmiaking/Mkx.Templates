@@ -1,0 +1,34 @@
+@if (Items.Count > 0)
+{
+    <ol class="adaptive-timeline" aria-label="@Label">
+        @foreach (var item in Items)
+        {
+            <li>
+                <div class="adaptive-timeline__heading">
+                    <strong>@item.Title</strong>
+                    @if (item.When is { } when)
+                    {
+                        <time datetime="@when.ToString("O", System.Globalization.CultureInfo.InvariantCulture)">@WhenText(when)</time>
+                    }
+                </div>
+                @if (!string.IsNullOrWhiteSpace(item.Summary)) { <p>@item.Summary</p> }
+                @if (Details is not null) { @Details(item) }
+            </li>
+        }
+    </ol>
+}
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<UiTimelineEvent> Items { get; set; } = [];
+    [Parameter] public string Label { get; set; } = "روند رویدادها";
+    [Parameter] public Func<DateTimeOffset, string>? FormatTime { get; set; }
+    [Parameter] public RenderFragment<UiTimelineEvent>? Details { get; set; }
+    private string WhenText(DateTimeOffset when)
+    {
+        if (FormatTime is not null) return FormatTime(when);
+        var date = when.Date;
+        var calendar = new System.Globalization.PersianCalendar();
+        return date >= calendar.MinSupportedDateTime
+            ? $"{calendar.GetYear(date):0000}/{calendar.GetMonth(date):00}/{calendar.GetDayOfMonth(date):00}"
+            : when.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    }
+}

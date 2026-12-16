@@ -18,7 +18,8 @@ export function activate(panel, dialog) {
     )].filter(x => x.getClientRects().length);
 
     panel.setAttribute('tabindex', '-1');
-    (focusable()[0] ?? panel).focus({preventScroll:true});
+    const initial = focusable();
+    (initial.find(element => element.hasAttribute('autofocus')) ?? initial[0] ?? panel).focus({preventScroll:true});
 
     const trap = event => {
         if (event.key !== 'Tab') return;

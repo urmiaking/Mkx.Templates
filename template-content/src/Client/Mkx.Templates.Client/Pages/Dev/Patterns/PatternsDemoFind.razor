@@ -1,0 +1,160 @@
+@using Mkx.Templates.Shared.DTOs.Development
+@using static Mkx.Templates.Client.Pages.Dev.Patterns.OperationsDemoData
+@inject HttpClient Http
+
+<div class="ops-page">
+    <header class="ops-intro">
+        <div><h2>ساختار و محل‌های عملیات</h2><p>واحدها را در درخت پیدا کنید یا محل فعالیت را از فهرست شهرها انتخاب کنید.</p></div>
+        <div class="ops-city-launch">
+            <UiIranCityField Label="شهر محل فعالیت" @bind-Value="_cityKey" ReadPage="ReadCitiesAsync" />
+        </div>
+    </header>
+
+    <div class="ops-org-grid @(_mobileDetail ? "detail-open" : "")">
+        <aside class="ops-card ops-org-directory" aria-label="درخت واحدهای عملیات">
+            <header class="ops-org-directory-head">
+                <div class="ops-card-title"><span class="ops-section-icon"><UiIcon Icon="folder" /></span>
+                    <div><h3 tabindex="-1" @ref="_directoryHeading">واحدهای سازمانی</h3><p>@Number(Branches.Length) واحد نمونه</p></div>
+                </div>
+                <UiSearchField Label="جست‌وجوی واحد" Placeholder="نام واحد، مسیر یا کد" Value="@_search" ValueChanged="SetSearch" DebounceInterval="150" />
+            </header>
+            <div class="ops-org-caption"><strong>@(_search.Length == 0 ? "درخت واحدها" : "نتایج جست‌وجو")</strong><span>باز کردن شاخه‌ها با فلش</span></div>
+            <UiLazyTree Label="ساختار تأمین" Load="ReadBranchesAsync" Query="@_search" Selectable="true"
+                        SelectedKey="@_selected.Key" SelectedKeyChanged="Select" RowIcon="BranchIcon" />
+        </aside>
+        <section class="ops-card ops-org-detail" aria-label="جزئیات واحد" aria-live="polite">
+            <header class="ops-org-detail-head" @key="_selected.Key">
+                <UiButton Class="ops-org-back" StartIcon="back" OnClick="ReturnToTree">همه واحدها</UiButton>
+                <nav class="ops-unit-path" aria-label="مسیر واحد">
+                    <span>شبکه تأمین</span>
+                    @foreach (var parent in Ancestors(_selected).Reverse())
+                    {
+                        <UiIcon Icon="next" /><button type="button" @onclick="() => Select(parent.Key)">@parent.Name</button>
+                    }
+                    <UiIcon Icon="next" /><span aria-current="location">@_selected.Type</span>
+                </nav>
+                <div class="ops-section-line">
+                    <div class="ops-card-title">
+                        <span class="ops-section-icon"><UiIcon Icon="@(_selected.Parent is null ? "folder" : "briefcase")" /></span>
+                        <div><h3 tabindex="-1" @ref="_detailHeading">@_selected.Name</h3><p>@_selected.Area · کد @_selected.Code</p></div>
+                    </div>
+                    <span class="ops-state" data-tone="success">فعال</span>
+                </div>
+            </header>
+
+            <div class="ops-org-body ops-page" @key="ActiveBodyKey">
+                <div class="ops-unit-facts">
+                    <div><span>زیرواحد مستقیم</span><strong>@Number(Children.Length)</strong></div>
+                    <div><span>درخواست ثبت‌شده</span><strong>@Number(UnitOrders.Length)</strong></div>
+                    <div><span>منتظر تأیید</span><strong>@Number(UnitOrders.Count(x => x.State == OpsState.Approval))</strong></div>
+                </div>
+                @if (Children.Length != 0)
+                {
+                    <section class="ops-unit-children" aria-label="زیرواحدهای مستقیم">
+                        <div class="ops-section-line"><h4>زیرواحدهای مستقیم</h4><span class="ops-meta">@Number(Children.Length) واحد</span></div>
+                        @foreach (var child in Children)
+                        {
+                            <button class="ops-child-unit" type="button" @key="child.Key" @onclick="() => Select(child.Key)">
+                                <UiIcon Icon="folder" /><span><strong>@child.Name</strong><small>@child.Type · @child.Code</small></span><UiIcon Icon="next" />
+                            </button>
+                        }
+                    </section>
+                }
+                else
+                {
+                    <div class="ops-callout"><UiIcon Icon="info" /><span>این محل زیرواحد ندارد. تعداد درخواست‌ها بر اساس محل تحویل این واحد است.</span></div>
+                }
+                <section aria-label="درخواست‌های اخیر واحد">
+                    <div class="ops-section-line"><h4>آخرین درخواست‌ها</h4><span class="ops-meta">بر اساس زمان ثبت</span></div>
+                    @if (UnitOrders.Length == 0)
+                    {
+                        <p class="ops-meta">برای این محل در نمونه درخواستی ثبت نشده است.</p>
+                    }
+                    else
+                    {
+                        <ul class="ops-unit-recent">@foreach(var row in UnitOrders.Take(3))
+                        {
+                            <li @key="row.Number"><span><strong>@row.Item</strong><small dir="ltr">@row.Number</small></span>
+                                <span class="ops-state" data-tone="@Tone(row.State)">@Label(row.State)</span></li>
+                        }</ul>
+                    }
+                </section>
+            </div>
+        </section>
+    </div>
+</div>
+
+@code {
+    private sealed record Unit(string Key, string? Parent, string Name, string Type, string Area, string Code);
+    private static readonly Unit[] Branches = [
+        new("supply", null, "مرکز تدارکات", "مدیریت", "دفتر مرکزی", "SUP"),
+        new("stores", null, "مدیریت انبارها", "اداره", "شبکه انبار", "STO"),
+        new("branches", null, "عملیات شعب", "مدیریت", "شبکه شعب", "OPS"),
+        new("approval", "supply", "تأیید و سیاست‌های خرید", "بخش", "دفتر مرکزی", "APV"),
+        new("sourcing", "supply", "تأمین‌کنندگان", "بخش", "دفتر مرکزی", "SRC"),
+        new("central", "stores", "انبار مرکزی", "محل تحویل", "مرکز توزیع", "WH-01"),
+        new("receiving", "central", "پذیرش و کنترل کالا", "زیرواحد", "مرکز توزیع", "REC"),
+        new("west", "branches", "شعبه غرب", "محل تحویل", "حوزه غرب", "BR-02"),
+        new("north", "branches", "شعبه شمال", "محل تحویل", "حوزه شمال", "BR-03")
+    ];
+    private Unit _selected = Branches[0];
+    private string _search = "";
+    private string? _cityKey;
+    private bool _mobileDetail, _focusDetail, _focusDirectory;
+    private ElementReference _detailHeading, _directoryHeading;
+    private string ActiveBodyKey => _selected.Key + ":detail";
+    private Unit[] Children => Branches.Where(x => x.Parent == _selected.Key).ToArray();
+    private OpsOrder[] UnitOrders => Orders.Where(x => x.Unit == _selected.Name).ToArray();
+    private static string BranchIcon(UiTreeOption node) => node.HasChildren ? "folder" : "briefcase";
+
+    private void SetSearch(string value) => _search = value.Trim();
+    private void Select(string? key)
+    {
+        if (Branches.FirstOrDefault(x => x.Key == key) is not { } unit) return;
+        _selected = unit; _mobileDetail = true; _focusDetail = true;
+    }
+    private void ReturnToTree() { _mobileDetail = false; _focusDirectory = true; }
+    private static IEnumerable<Unit> Ancestors(Unit unit)
+    {
+        while (unit.Parent is { } key && Branches.FirstOrDefault(x => x.Key == key) is { } parent)
+        {
+            yield return parent;
+            unit = parent;
+        }
+    }
+
+    private static async ValueTask<IReadOnlyList<UiTreeOption>> ReadBranchesAsync(UiTreeRequest query, CancellationToken cancellation)
+    {
+        await Task.Delay(75, cancellation);
+        IEnumerable<Unit> source;
+        var term = SearchKey(query.Query);
+        if (term.Length == 0)
+            source = Branches.Where(x => x.Parent == query.ParentKey);
+        else if (query.ParentKey is not null)
+            return [];
+        else
+            source = Branches.Where(x => SearchKey(x.Name + " " + x.Code + " " + string.Join(" ", Ancestors(x).Select(p => p.Name)))
+                .Contains(term, StringComparison.Ordinal)).OrderByDescending(x => SearchKey(x.Name).StartsWith(term, StringComparison.Ordinal));
+        return source.Take(query.Limit).Select(x => new UiTreeOption(x.Key, x.Name,
+            term.Length == 0 && Branches.Any(y => y.Parent == x.Key),
+            term.Length == 0 ? $"{x.Type} · {x.Code}" : string.Join(" › ", Ancestors(x).Reverse().Select(y => y.Name).Append(x.Code)))).ToArray();
+    }
+
+    private async ValueTask<UiDataWindow<UiSearchOption<string>>> ReadCitiesAsync(string search, int offset, int count, CancellationToken cancellation)
+    {
+        var url = $"{ClientRoutes.Dev.PatternCities}?q={Uri.EscapeDataString(search)}&offset={offset}&limit={count}";
+        var page = await Http.GetFromJsonAsync<OperationsCityPage>(url, cancellation)
+            ?? throw new InvalidOperationException("No city page received.");
+        return new(page.Items.Select(x => new UiSearchOption<string>(x.Key, x.Name, $"{x.Province} · {x.County}")).ToArray(), page.Total);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (_focusDetail) { _focusDetail = false; await _detailHeading.FocusAsync(preventScroll: true); }
+            if (_focusDirectory) { _focusDirectory = false; await _directoryHeading.FocusAsync(preventScroll: true); }
+        }
+        catch (JSDisconnectedException) { }
+    }
+}

@@ -1,0 +1,24 @@
+.adaptive-filters { display: grid; gap: .55rem; min-inline-size: 0; }
+.adaptive-filters--sticky {
+    position: sticky;
+    inset-block-start: var(--mkx-list-sticky-top, 0px);
+    z-index: 3;
+    background: var(--ui-surface, Canvas);
+    padding-block: .35rem;
+}
+.adaptive-filters__toolbar, .adaptive-filters__body { min-inline-size: 0; }
+.adaptive-filters__body { display: grid; gap: .55rem; }
+.adaptive-filters__toggle { display: none; }
+@media (max-width: 640px) {
+    .adaptive-filters__toggle {
+        display: inline-flex; align-items: center; justify-content: space-between; gap: .5rem;
+        min-block-size: 44px; inline-size: max-content; max-inline-size: 100%;
+        padding-inline: .8rem; border-radius: .55rem; border: 1px solid var(--ui-border, ButtonBorder);
+        color: inherit; background: transparent; font: inherit; cursor: pointer;
+    }
+    .adaptive-filters__toggle:focus-visible { outline: 2px solid var(--ui-primary, Highlight); outline-offset: 2px; }
+    .adaptive-filters__count { font-variant-numeric: tabular-nums; }
+    .adaptive-filters__body:not(.is-open) { display: none; }
+    /* On a short screen, never let a sticky expanded filter body occupy the viewport. */
+    .adaptive-filters--sticky:has(.adaptive-filters__body.is-open) { position: static; }
+}

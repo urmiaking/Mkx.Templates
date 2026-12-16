@@ -80,6 +80,10 @@ Use native top-layer dialogs for modal actions. Keep only one scrollable body in
 
 The caller owns visibility, save/dirty confirmation, permissions and server operations. Set Busy or disable dismissal during a mutation; never close on failed save.
 
+## Optional larger patterns
+
+For complete application-page compositions, start with the relevant [recipe](UI_PATTERNS.md). The Debug/Development workspace at `/dev/components/patterns` reuses the components on this page. Use a primitive under `Components/Patterns` only when its behavior is needed; a native or product-specific control remains a valid choice.
+
 ## Component Playground
 
 Run the generated application with Debug configuration and Development environment, then open `/dev/components`. The page contains live examples, disabled/error states and copyable usage snippets. Snippets assume the sample variables are defined in the consuming page; inspect ComponentPlayground.razor for their declarations. The catalog is source documentation, not a public product feature; the server returns 404 outside Development and Release builds exclude the playground files. No product data is used.

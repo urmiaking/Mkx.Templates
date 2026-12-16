@@ -1,0 +1,20 @@
+.adaptive-city-field { display:grid; gap:.32rem; min-inline-size:0; color:var(--ui-heading); font-size:.85rem; font-weight:620; }
+.adaptive-city-field > button,.adaptive-city-option {
+    display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:.6rem; align-items:center;
+    text-align:start; font:inherit; color:var(--ui-text); background:var(--ui-surface); border:1px solid var(--ui-border); cursor:pointer;
+}
+.adaptive-city-field > button { min-block-size:45px; border-radius:9px; padding:.45rem .65rem; }
+.adaptive-city-field > button:disabled { opacity:.65; cursor:default; }
+.adaptive-city-field strong,.adaptive-city-field small,.adaptive-city-option strong,.adaptive-city-option small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.adaptive-city-field small,.adaptive-city-option small { color:var(--ui-text-secondary); font-weight:400; font-size:.73rem; }
+.adaptive-city-field ::deep .ui-icon,.adaptive-city-option ::deep .ui-icon { color:var(--ui-link); inline-size:1.08rem; block-size:1.08rem; }
+.adaptive-city-dialog { display:grid; gap:.55rem; }
+.adaptive-city-caption { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.3rem; color:var(--ui-text-secondary); margin:0; font-size:.76rem; }
+.adaptive-city-scroll {
+    block-size:min(19rem,42dvh); min-block-size:10rem; overflow:auto; overscroll-behavior:contain; scrollbar-gutter:stable;
+    border:1px solid var(--ui-border); border-radius:10px;
+}
+.adaptive-city-option { inline-size:100%; block-size:58px; padding:.4rem .7rem; border:0; border-block-end:1px solid var(--ui-border); }
+.adaptive-city-option:is(:hover,[aria-pressed="true"]) { background:var(--ui-soft); color:var(--ui-link); }
+.adaptive-city-option:focus-visible,.adaptive-city-field > button:focus-visible,.adaptive-city-scroll:focus-visible { outline:2px solid var(--ui-link); outline-offset:-2px; }
+.adaptive-city-skeleton { box-sizing:border-box; block-size:58px; border-block-end:1px solid var(--ui-border); background:var(--ui-soft); opacity:.55; }

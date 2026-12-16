@@ -1,6 +1,6 @@
 <div class="ui-filter-bar @Class">
     <div class="ui-filter-search">
-        <UiSearchField Label="@SearchLabel" Value="Search" ValueChanged="SearchChanged" DebounceInterval="DebounceInterval" />
+        <UiSearchField Label="@SearchLabel" Value="@Search" ValueChanged="SearchChanged" DebounceInterval="DebounceInterval" />
     </div>
     @if (Filters is not null) { <div class="ui-filter-controls">@Filters</div> }
     @if (Actions is not null) { <div class="ui-filter-actions">@Actions</div> }

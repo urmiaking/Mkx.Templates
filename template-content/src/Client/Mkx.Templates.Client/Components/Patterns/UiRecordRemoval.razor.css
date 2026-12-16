@@ -1,0 +1,4 @@
+.adaptive-removal { display: grid; gap: .65rem; }
+.adaptive-removal p { margin: 0; }
+.adaptive-removal small { display: block; }
+.adaptive-removal [role=alert] { border-inline-start: .2rem solid var(--ui-error, #bb4651); padding-inline-start: .55rem; }
