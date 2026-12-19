@@ -54,6 +54,26 @@ Users, audit history and system logs use the same `AccountShell` header and body
 
 The theme button passes its element to ThemeService. On browsers supporting same-document View Transitions, dark mode expands as an 800ms circle from the button center to the furthest viewport corner. Returning to light reverses the motion and easing: the old dark snapshot contracts back into the button, with light already underneath. Keep the dark snapshot on top in both directions. Hold the clip with `fill: both` until `ViewTransition.finished`, then cancel the retained animation to release it; clearing the clip at animation completion can flash the entire old dark snapshot before the browser removes it. System/initial appearance, reduced motion and unsupported browsers apply immediately. Keep the snapshot CSS scoped to the theme transition, suppress competing control transitions during the reveal, and disable duplicate toggles until it completes. Appearance still persists when local storage is available.
 
+### Microinteractions
+
+Use motion to show what changed after an action or a data update. Start it at the affected control or content region, keep the surrounding layout and focus stable, and use the actual application state to drive it. Reuse the shared `--ui-motion` easing and prefer opacity and transforms. With `prefers-reduced-motion`, apply the same state change immediately and keep its text, icons and controls available. See the [component catalog](COMPONENTS.md) and [mobile performance guidance](PERFORMANCE.md).
+
+| Interaction | When and how to use it |
+|---|---|
+| Theme switching | Anchor the reveal to the appearance control that triggered it. Reuse `ThemeService` and the existing circular reveal described above. |
+| Step progress | In a real multi-step flow, let the connector fill toward the next step after validation succeeds. Start around 220 ms. Use `UiStepper` for ordered stages and `UiProgress` for measured progress. Keep the current step identifiable in RTL and on narrow screens. |
+| Skeleton to content | Reserve the shape of the card or row and crossfade in the result within the same bounds. Start with `UiSkeleton` or the placeholders in `UiCardList`. Animate the affected group once and keep existing rows steady when appending a batch or refreshing live data. |
+| Input feedback | Update helpful criteria from the field value while the user types, such as the configured new-password requirements. Keep criteria readable as text, preserve server validation, and keep focus, paste and autofill working. |
+| Empty state | When the last item leaves, fade it out and reveal the empty state in the same region. Around 200 ms out and 220 ms in are reference timings. Use `UiEmptyState` with an action that matches the cause, such as clearing filters when a search returns no results. Keep loading and request errors distinct. |
+| Elastic overscroll | Use the browser's native behavior where available. Consider a small resistance and return only in a dedicated touch scroller. Preserve document scrolling and the geometry of virtualized lists. |
+| Swipe actions | Use a horizontal drag to reveal an existing action progressively and settle at a predictable position. Respect RTL, vertical scrolling and cancellation. Expose the same action through a labeled button or menu. |
+| Hold to confirm | Consider this for an irreversible action. A 1.2-second fill makes the hold visible. Cancel on early release or interrupted input, and offer an explicit confirmation operable by keyboard, such as the one in `UiRecordRemoval`. |
+| Floating toolbar | In a rich-text editor, anchor relevant formatting actions to the selection bounds. Keep the selection intact during keyboard interaction and keep the toolbar inside the viewport. |
+| Success particles | Reserve a brief burst for a meaningful, confirmed completion. Start with a 360 ms effect. Treat particles as decorative and keep a persistent visual or textual success cue using the existing feedback primitives. |
+| Multi-selection stacking | In a workflow that moves multiple items, gather their previews into one drag preview with a count. Keep the selection on cancel or failure, and provide a keyboard-operable move action. |
+
+For a new microinteraction, exercise its real trigger, a canceled or interrupted action, and a failed request where applicable. Check keyboard and touch in RTL, both light and dark mode, and the reduced-motion path. Treat the reference timings as starting points and tune them in the actual flow.
+
 ## Settings workspace
 Use SettingsLayout for user administration, role permissions, audit history and system logs. The shared SettingsNavigation registry evaluates the same policies/roles as the destination pages. Desktop /settings resolves the first visible destination and shows a sticky settings sidebar; on mobile /settings is a standalone directory, with a native bottom sheet available in the AppBar and a Settings entry in the bottom navigation. Preserve the existing routes, account/security links, optional sample CRUD, native dialog focus restoration and RTL breadcrumb. Register future administrative destinations in SettingsNavigation and ClientRoutes.Settings.Contains. Keep business-specific settings out of the generic template.
 
