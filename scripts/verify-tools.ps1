@@ -61,13 +61,24 @@ try {
     $script:tool = Join-Path $toolBin $(if ($env:OS -eq 'Windows_NT') { 'mkx.exe' } else { 'mkx' })
     Assert-True ((Invoke-Mkx @("--version")).Trim() -eq $version) "Unexpected tool-path package version."
 
+    Copy-Item -LiteralPath 'global.json' -Destination $local
     Push-Location $local
+    $previousPackages = $env:NUGET_PACKAGES
+    $previousCliHome = $env:DOTNET_CLI_HOME
     try {
+        # Install the fixture even when another build of the same tool version is cached.
+        $env:NUGET_PACKAGES = Join-Path $work 'local-packages'
+        $env:DOTNET_CLI_HOME = Join-Path $work 'local-cli'
         Invoke-Dotnet @("new","tool-manifest")
         Invoke-Dotnet @("tool","install","Mkx.Tools","--local","--version",$version,"--configfile",$nuget)
+        Invoke-Dotnet @("tool","restore","--configfile",$nuget)
         $pinned = & dotnet tool run mkx -- --version
         Assert-True ($LASTEXITCODE -eq 0 -and ($pinned -join "").Trim() -eq $version) "Pinned local tool did not run."
-    } finally { Pop-Location }
+    } finally {
+        $env:NUGET_PACKAGES = $previousPackages
+        $env:DOTNET_CLI_HOME = $previousCliHome
+        Pop-Location
+    }
 
     $doctor = (Invoke-Mkx @("doctor","--root",$root,"--json")) | ConvertFrom-Json
     Assert-True ($doctor.status -eq 'ready' -and $doctor.contract -eq 'configured') "Packaged doctor couldn't read source contract."

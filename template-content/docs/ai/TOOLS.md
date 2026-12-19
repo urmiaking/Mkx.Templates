@@ -20,7 +20,7 @@ dotnet test --solution Mkx.Templates.slnx
 ./scripts/verify.ps1
 ```
 
-Run tests from this root so `global.json` selects Microsoft.Testing.Platform (MTP). xUnit package 4.x uses MTP v2, whose VSTest compatibility target is unsupported on SDK 11. Use `--solution`/`--project` to select inputs; the verification script uses xUnit's built-in `--report-xunit-trx` reporter instead of VSTest's `--logger`. Keep its TRX count check so a successful command with zero executed tests cannot pass verification.
+Run tests from this root so the .NET 10 SDK reads `global.json` and selects Microsoft.Testing.Platform (MTP). Use `--solution`/`--project` to select inputs. The verification script uses xUnit's built-in `--report-xunit-trx` reporter and checks the executed test count in the report.
 
 Run the configured local host with `dotnet run --project src/Server/Mkx.Templates.Server`. See the generated README for database and administrator secrets. Do not infer an endpoint from source code when the launch profile prints it.
 
@@ -30,6 +30,7 @@ EF uses the checked-in local dotnet-ef manifest:
 dotnet ef migrations add MeaningfulName --project src/Core/Mkx.Templates.Infrastructure --startup-project src/Server/Mkx.Templates.Server
 dotnet ef migrations has-pending-model-changes --project src/Core/Mkx.Templates.Infrastructure --startup-project src/Server/Mkx.Templates.Server
 dotnet ef migrations script --idempotent --project src/Core/Mkx.Templates.Infrastructure --startup-project src/Server/Mkx.Templates.Server --output artifacts/migrations.sql
+dotnet ef database update --project src/Core/Mkx.Templates.Infrastructure --startup-project src/Server/Mkx.Templates.Server
 ```
 
 The design-time host needs ConnectionStrings:Mkx.Templates configured even though adding a migration does not apply it. Review migration Up/Down before applying a database update. Production startup flags are false by default; use reviewed scripts/bundles and deployment credentials.

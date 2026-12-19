@@ -94,7 +94,7 @@ public partial class Login
 
         if (_options.AllowLocal)
         {
-            if (!await _editContext.ValidateAsync() || string.IsNullOrWhiteSpace(Input.Username) || string.IsNullOrEmpty(Input.Password))
+            if (!_editContext.Validate() || string.IsNullOrWhiteSpace(Input.Username) || string.IsNullOrEmpty(Input.Password))
             {
                 _errorMessage = "نام کاربری و رمز عبور را وارد کنید.";
                 if (Captcha.IsRequired(_browserKey)) IssueCaptcha();

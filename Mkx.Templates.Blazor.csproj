@@ -6,10 +6,10 @@
     <PackageVersion>2.0.32</PackageVersion>
     <Title>Mkx Blazor Solution Template</Title>
     <Authors>Mkx</Authors>
-    <Description>Create a .NET 11 Blazor solution with Persian RTL UI, ASP.NET Core Identity, SQL Server, PWA support, and an optional tested CRUD example.</Description>
-    <PackageTags>dotnet-new;templates;blazor;slnx;net11</PackageTags>
+    <Description>Create a .NET 10 Blazor solution with Persian RTL UI, ASP.NET Core Identity, SQL Server, PWA support, and an optional tested CRUD example.</Description>
+    <PackageTags>dotnet-new;templates;blazor;slnx;net10</PackageTags>
     
-    <TargetFramework>net11.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <PackageReadmeFile>NUGET.md</PackageReadmeFile>
     <PackageProjectUrl>https://github.com/urmiaking/Mkx.Templates</PackageProjectUrl>
     <RepositoryUrl>https://github.com/urmiaking/Mkx.Templates</RepositoryUrl>

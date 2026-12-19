@@ -119,6 +119,8 @@ public class ApiTests
         var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         Assert.False(database.Database.HasPendingModelChanges());
         var sql = database.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>().GenerateScript();
+        Assert.Contains("CREATE TABLE [Passkeys]", sql);
+        Assert.Contains("CONSTRAINT [FK_Passkeys_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id])", sql);
 #if (IncludeSample)
         Assert.Contains("CREATE TABLE [Tests]", sql);
 #else
