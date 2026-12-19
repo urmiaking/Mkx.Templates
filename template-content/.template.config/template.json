@@ -48,8 +48,7 @@
             "src/**/SampleItems/**",
             "src/**/SampleItem*.cs",
             "src/**/ISampleItem*.cs",
-            "src/**/SampleItems.razor",
-            "src/**/Migrations/20260930190627_TestCrudConcurrency*.cs"
+            "src/**/SampleItems.razor"
           ]
         }
       ],

@@ -9,7 +9,7 @@ $ErrorActionPreference = "Stop"
 $env:MSBUILDTERMINALLOGGER = "off"
 $root = Split-Path -Parent $PSScriptRoot
 $app = Join-Path $root "template-content"
-$tool = if ($ToolDll) { [IO.Path]::GetFullPath($ToolDll) } else { Join-Path $root "tools/Mkx.Tools/bin/Release/net11.0/Mkx.Tools.dll" }
+$tool = if ($ToolDll) { [IO.Path]::GetFullPath($ToolDll) } else { Join-Path $root "tools/Mkx.Tools/bin/Release/net10.0/Mkx.Tools.dll" }
 if (-not (Test-Path -LiteralPath $tool)) { throw "Build Mkx.Tools in Release first or specify -ToolDll." }
 
 

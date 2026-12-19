@@ -9,7 +9,7 @@ Before creating services, repositories, components, helpers, exceptions, DTOs, r
 - EF: `[Entity]Configuration`; validators: `[Request]Validator`; Mapster: `[Feature]Mapper`; specs use intent-revealing names.
 
 ## NuGet dependencies
-Manage exact stable package versions in `Directory.Packages.props`; keep project `PackageReference` entries versionless. Upgrade Microsoft ASP.NET Core/EF Core packages together on the application's supported .NET release. Check NuGet.org for current releases and run restore, the solution tests, and template generation verification after upgrades. Transitive pinning is enabled: `System.Security.Cryptography.Pkcs` is pinned to the patched .NET 11 version because SqlClient still requests a vulnerable 9.x minimum. Update parent dependencies first, retain an explicit pin while it is needed, and audit transitive packages rather than suppressing vulnerability warnings.
+Manage exact stable package versions in `Directory.Packages.props` and keep project `PackageReference` entries versionless. Upgrade ASP.NET Core, EF Core and the local `dotnet-ef` tool together on .NET 10. Use the latest stable third-party versions compatible with the target and dependency graph. Central transitive pinning aligns SqlClient's `System.Security.Cryptography.Pkcs` and `Microsoft.Bcl.Cryptography` dependencies with the current .NET 10 patch. Audit transitive dependencies and run the solution and template verification gates after upgrades.
 
 ## Framework compatibility
 

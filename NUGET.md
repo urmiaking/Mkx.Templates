@@ -1,10 +1,10 @@
 # Mkx.Templates.Blazor
 
-Start a .NET 11 Blazor application with a **Persian right-to-left UI**, ASP.NET Core Identity, SQL Server, and installable PWA infrastructure. The template creates a complete solution you own and can edit. It is a `dotnet new` template, not a library to add to an existing project.
+Start a .NET 10 Blazor application with a **Persian right-to-left UI**, ASP.NET Core Identity, SQL Server, and installable PWA infrastructure. The template creates a complete solution you own and can edit. It is a `dotnet new` template, not a library to add to an existing project.
 
 ## 1. Install and create a project
 
-Install [.NET SDK 11.0.100 or a later .NET 11 feature band](https://dotnet.microsoft.com/download/dotnet/11.0), then run:
+Install the latest [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (minimum **10.0.400**), then run:
 
 ```bash
 dotnet new install Mkx.Templates.Blazor

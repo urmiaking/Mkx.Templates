@@ -4,7 +4,7 @@ An optional local .NET tool for solutions created with [Mkx.Templates.Blazor](ht
 
 ## Install in your solution
 
-Use the .NET 11 SDK. From the generated solution directory, use its existing `dotnet-tools.json` local manifest, which already pins EF tools. Run `dotnet new tool-manifest` first **only if** your repository does not already have one.
+Use the .NET 10 SDK. From the generated solution directory, use its existing `dotnet-tools.json` local manifest, which already pins EF tools. Run `dotnet new tool-manifest` first **only if** your repository does not already have one.
 
 ```bash
 dotnet tool install Mkx.Tools --local --version 0.1.0

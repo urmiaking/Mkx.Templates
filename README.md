@@ -1,6 +1,6 @@
 # Mkx.Templates.Blazor
 
-Source repository for the [Mkx.Templates.Blazor NuGet template](https://www.nuget.org/packages/Mkx.Templates.Blazor). It generates a .NET 11 Blazor solution with a native Persian RTL interface, SQL Server, ASP.NET Core Identity and policy-based authorization, optional SampleItem CRUD, and an online-first PWA. The template and the developer tool are separate packages.
+Source repository for the [Mkx.Templates.Blazor NuGet template](https://www.nuget.org/packages/Mkx.Templates.Blazor). It generates a .NET 10 Blazor solution with a native Persian RTL interface, SQL Server, ASP.NET Core Identity and policy-based authorization, optional SampleItem CRUD, and an online-first PWA. The template and the developer tool are separate packages.
 
 **Using the template?** Start with the [installation and first-run guide](NUGET.md). After generation, follow the new solution's [README](template-content/README.md) for SQL, its first administrator, and deployment settings.
 
@@ -17,7 +17,7 @@ From the generated solution perspective, Server hosts APIs and account pages; Cl
 
 ## Develop and verify
 
-Use .NET SDK **11.0.100 or a later .NET 11 feature band**, PowerShell 7, and Node.js **22+** for the complete verification gate. .NET integration tests use in-memory SQLite; no external SQL Server is needed to verify the repository.
+Use the latest .NET 10 SDK (minimum **10.0.400**), PowerShell 7, and Node.js **22+** for the complete verification gate. The .NET integration tests use in-memory SQLite.
 
 For a single application change, work from `template-content/` so its `global.json` selects the correct test runner. Use the narrow checks described in [verification guidance](template-content/docs/ai/VERIFICATION.md). For a template release or packaging change, run this from the repository root:
 

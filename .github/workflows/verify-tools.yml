@@ -1,7 +1,7 @@
 name: Verify Mkx developer tool
 on:
   pull_request:
-    paths: ['tools/**', 'template-content/**', '.github/workflows/*tools.yml', 'scripts/verify-tools.ps1', 'scripts/verify-package-readme.ps1']
+    paths: ['tools/**', 'template-content/**', 'global.json', '.github/workflows/*tools.yml', 'scripts/verify-tools.ps1', 'scripts/verify-package-readme.ps1']
   workflow_dispatch:
   workflow_call:
 permissions:
@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: '11.0.x'
+          dotnet-version: '10.0.x'
       - uses: actions/setup-node@v5
         with:
           node-version: '22'

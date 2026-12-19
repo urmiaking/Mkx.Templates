@@ -1,10 +1,10 @@
 # Mkx.Templates
 
-A .NET 11 Blazor application starter with Persian RTL UI, SQL Server, ASP.NET Core Identity, permission policies and an optional CRUD reference. Start work on a feature at [AGENTS.md](AGENTS.md). This README covers running and configuring **this generated application**.
+A .NET 10 Blazor application starter with Persian RTL UI, SQL Server, ASP.NET Core Identity, permission policies and an optional CRUD reference. Start work on a feature at [AGENTS.md](AGENTS.md). This README covers running and configuring **this generated application**.
 
 ## Run locally
 
-You need .NET SDK **11.0.100 or a later .NET 11 feature band** and a SQL Server database. The PowerShell examples use PowerShell 7. Node.js 22+ is only needed for the browser-behavior test suite. You do not need an external SQL Server to run the integration tests: they use isolated SQLite.
+Use the latest .NET 10 SDK (minimum **10.0.400**) and a SQL Server database to run the app. The PowerShell examples use PowerShell 7. The browser-behavior tests require Node.js 22+, and the .NET integration tests use isolated SQLite.
 
 ### 1. Connect to SQL Server
 
@@ -38,6 +38,8 @@ dotnet run --project src/Server/Mkx.Templates.Server --launch-profile Server
 ```
 
 Open the HTTPS URL printed by the host. The `Server` profile uses Development, loads user-secrets, applies pending migrations and seeds the built-in roles and policies. Without this profile or an environment override, a published app defaults to Production and does not automatically load user-secrets, migrate, or seed.
+
+The .NET 10 template includes a fresh EF Core baseline with the Identity passkey table. Use an empty database when starting from this baseline. For an existing application with data and an older migration history, follow the [database guide](docs/ai/DATABASE.md) before deploying.
 
 ### First administrator
 

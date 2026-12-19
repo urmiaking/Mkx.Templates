@@ -262,7 +262,7 @@ internal sealed partial class ScaffoldRender
                 {
                     if (IsBusy) return;
                     _errors.Clear();
-                    await _form.ValidateAsync();
+                    _form.Validate();
             {{conversions}}
             {{validations}}
                     _form.NotifyValidationStateChanged();

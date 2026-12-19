@@ -17,9 +17,6 @@ internal class AppUserPasskeyConfiguration : IEntityTypeConfiguration<AppUserPas
             .HasForeignKey(ut => ut.UserId)
             .IsRequired();
 
-        builder.ComplexProperty(x => x.Data, b =>
-        {
-            b.ToJson();
-        });
+        builder.OwnsOne(x => x.Data).ToJson();
     }
 }

@@ -1,6 +1,6 @@
 # Mkx.Tools
 
-Optional developer CLI for .NET 11 Mkx Blazor solutions. It is a separately versioned NuGet .NET tool; it is not part of the template package, the generated solution, or application runtime. The current tool supports version 1 of the optional mkx.project.json contract. Existing projects may use inferred roles without adding a contract. Run from a trusted local checkout.
+Optional developer CLI for .NET 10 Mkx Blazor solutions. It is a separately versioned NuGet .NET tool; it is not part of the template package, the generated solution, or application runtime. The current tool supports version 1 of the optional mkx.project.json contract. Existing projects may use inferred roles without adding a contract. Run from a trusted local checkout.
 
 ## Install or build locally
 
