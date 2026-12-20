@@ -40,6 +40,7 @@ try {
     let otpEnables = 0;
     let authRequests = 0, holdAuthRefresh = false, releaseAuthRefresh;
     let failRoleSave = false, roleWrites = 0;
+    const emptyUserSearch = Promise.withResolvers();
     let savedRoleClaims = [`${prefix}-Users-View`];
     const claim = (type, value) => ({ type, value });
     await context.route('**/api/**', async route => {
@@ -93,8 +94,14 @@ try {
         } else if (pathname.endsWith('/enabled')) {
             body = true;
         } else if (pathname.endsWith('/user-management/users')) {
-            body = { data: [{ id, name: 'کاربر نمونه', userName: 'sample', email: 'sample@example.test',
-                roles: ['Users'], directClaimsCount: 1 }], total: 1 };
+            const search = url.searchParams.get('search') ?? url.searchParams.get('Search');
+            if (search === 'ui-no-match') {
+                await new Promise(resolve => emptyUserSearch.resolve(resolve));
+                body = { data: [], total: 0 };
+            } else {
+                body = { data: [{ id, name: 'کاربر نمونه', userName: 'sample', email: 'sample@example.test',
+                    roles: ['Users'], directClaimsCount: 1 }], total: 1 };
+            }
         } else if (pathname.endsWith('/current-user')) {
             body = { id, username: 'ui-review', fullName: 'کاربر آزمایشی', phoneNumber: '09123456789',
                 email: 'review@example.test', role: 'Administrators', isActive: true };
@@ -231,12 +238,12 @@ try {
     await navigate('/users');
     const bodyMotion = await page.locator('.account-body').evaluate(node => ({
         animation: getComputedStyle(node).animationName,
-        tableIncluded: !!node.querySelector('.ui-data-panel'),
+        listIncluded: !!node.querySelector('.users-record-list'),
     }));
-    assert.equal(bodyMotion.animation, 'section-enter', 'Tables enter with the shared page body');
-    assert(bodyMotion.tableIncluded);
+    assert.equal(bodyMotion.animation, 'section-enter', 'The Users list enters with the shared page body');
+    assert(bodyMotion.listIncluded);
     await page.evaluate(() => document.fonts.ready);
-    assert.equal(await page.locator('.ui-pagination').evaluate(node => getComputedStyle(node).fontFeatureSettings), '"ss01"');
+    assert.equal(await page.locator('.users-record-list .ui-list-summary').evaluate(node => getComputedStyle(node).fontFeatureSettings), '"ss01"');
     await page.getByRole('button', { name: 'افزودن کاربر', exact: true }).click();
     const userEditor = page.getByRole('dialog', { name: 'افزودن کاربر جدید' });
     await userEditor.getByRole('button', { name: 'ذخیره', exact: true }).click();
@@ -318,6 +325,53 @@ try {
         await navigate(pathname);
         await screenshot(pathname.replaceAll('/', '-'));
     }
+    await navigate('/users');
+    const userList = page.locator('.users-record-list');
+    const userSearch = page.getByLabel('جست‌وجو', { exact: true });
+    await userList.getByText('کاربر نمونه', { exact: true }).waitFor();
+    const emptySearchRequest = page.waitForRequest(request => request.url().includes('ui-no-match'));
+    await userSearch.fill('ui-no-match');
+    const placeholders = userList.locator('.ui-card-list-placeholders');
+    await placeholders.waitFor();
+    await userList.evaluate(list => {
+        list.addEventListener('transitionrun', event => {
+            if (event.propertyName === 'opacity' && event.target.matches('.ui-card-list-placeholders'))
+                list.dataset.placeholderFade = 'true';
+        });
+    });
+    await emptySearchRequest;
+    (await emptyUserSearch.promise)();
+    const emptyUsers = userList.locator('.ui-card-list-empty');
+    await emptyUsers.getByText('کاربری مطابق جست‌وجو و فیلترها پیدا نشد').waitFor();
+    await page.waitForFunction(() => document.querySelector('.users-record-list')?.dataset.placeholderFade === 'true');
+    assert.equal(await emptyUsers.evaluate(node => getComputedStyle(node).animationDuration), '0.22s');
+    await emptyUsers.getByRole('button', { name: 'پاک کردن فیلترها' }).press('Enter');
+    await userList.getByText('کاربر نمونه', { exact: true }).waitFor();
+    assert.equal(await userSearch.inputValue(), '');
+    assert(await userSearch.evaluate(input => input === document.activeElement));
+
+    await navigate('/user-accounts');
+    await page.getByRole('button', { name: 'تغییر رمز عبور' }).click();
+    const passwordEditor = page.getByRole('dialog', { name: 'تغییر رمز عبور' });
+    const newPassword = passwordEditor.getByLabel('رمز عبور جدید', { exact: true });
+    const passwordRules = passwordEditor.locator('.password-requirements');
+    await newPassword.waitFor();
+    assert((await newPassword.getAttribute('aria-describedby')).split(/\s+/).includes(await passwordRules.getAttribute('id')));
+    await newPassword.fill('aaaaaaaa');
+    await passwordRules.locator('li.is-met').waitFor();
+    assert.equal(await passwordRules.locator('li.is-met').count(), 1);
+    await newPassword.fill('abcdefghi');
+    await passwordRules.locator('li.is-met').nth(1).waitFor();
+    assert.equal(await passwordRules.locator('li.is-met').count(), 2);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.equal(await passwordRules.locator('.password-requirements-meter > span').first()
+        .evaluate(segment => getComputedStyle(segment, '::after').transitionDuration), '0s');
+    await newPassword.fill('a');
+    await passwordRules.locator('li.is-met').first().waitFor({ state: 'detached' });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await passwordEditor.getByRole('button', { name: 'انصراف', exact: true }).click();
+    await passwordEditor.waitFor({ state: 'detached' });
+
     await navigate('/user-accounts');
     await page.getByRole('button', { name: 'تغییر شماره همراه' }).click();
     const phoneEditor = page.getByRole('dialog', { name: 'ویرایش شماره تلفن' });
@@ -624,13 +678,13 @@ try {
                 header: getComputedStyle(node.querySelector('.account-hero')).animationName,
                 body: getComputedStyle(node.querySelector('.account-body')).animationName,
                 bodyDuration: getComputedStyle(node.querySelector('.account-body')).animationDuration,
-                tableIncluded: !!node.querySelector('.account-body .ui-data-panel'),
+                listIncluded: !!node.querySelector('.account-body .users-record-list'),
             }));
             assert.equal(motion.page, 'page-enter', `${pathname}: ${viewport.width}px page entry`);
             assert.equal(motion.header, 'section-enter', `${pathname}: ${viewport.width}px header entry`);
             assert.equal(motion.body, 'section-enter', `${pathname}: ${viewport.width}px body entry`);
             assert.equal(motion.bodyDuration, '0.5s');
-            if (pathname === '/users') assert(motion.tableIncluded);
+            if (pathname === '/users') assert(motion.listIncluded);
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
         }
     }

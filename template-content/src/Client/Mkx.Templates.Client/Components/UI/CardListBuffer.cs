@@ -24,11 +24,12 @@ public sealed class CardListBuffer<T>
         Error = null;
     }
 
-    public void Apply(CardListBatch<T> batch, Func<T, object>? key = null)
+    public void Apply(CardListBatch<T> batch, Func<T, object>? key = null, bool replace = false)
     {
         Error = batch.Error;
         if (Error is not null) return;
         var records = batch.Items.ToArray();
+        if (replace) Reset();
         Total = Math.Max(0, batch.Total);
         HasLoaded = true;
         Offset += records.Length;

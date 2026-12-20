@@ -11,6 +11,7 @@ public partial class PasswordEditor
     [CascadingParameter] private DialogSession Dialog { get; set; } = default!;
 
     private readonly PasswordEditorVm _model = new();
+    private readonly string _requirementsId = $"password-requirements-{Guid.NewGuid():N}";
 
     private void Close() => Dialog.Cancel();
 

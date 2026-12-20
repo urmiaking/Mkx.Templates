@@ -7,14 +7,23 @@
             var step = Steps[index];
             var current = index == Current;
             var reached = index < Current;
+            var marker = reached ? "✓" : (index + 1).ToString();
             <li @key="index" class="@(current ? "current" : reached ? "reached" : null)" aria-current="@(current ? "step" : null)">
                 @if (CanNavigate?.Invoke(index) == true && !current && OnNavigate.HasDelegate)
                 {
-                    <button type="button" @onclick="() => SelectAsync(index)"><span aria-hidden="true">@(index + 1)</span>@step</button>
+                    <button class="adaptive-steps__item" type="button" @onclick="() => SelectAsync(index)">
+                        <span class="adaptive-steps__marker" aria-hidden="true">@marker</span>
+                        <span>@step</span>
+                        @if (reached) { <span class="visually-hidden">تکمیل شده</span> }
+                    </button>
                 }
                 else
                 {
-                    <span class="adaptive-steps__item"><span aria-hidden="true">@(reached ? "✓" : (index + 1).ToString())</span>@step</span>
+                    <span class="adaptive-steps__item">
+                        <span class="adaptive-steps__marker" aria-hidden="true">@marker</span>
+                        <span>@step</span>
+                        @if (reached) { <span class="visually-hidden">تکمیل شده</span> }
+                    </span>
                 }
             </li>
         }

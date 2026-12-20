@@ -1,14 +1,106 @@
-.adaptive-steps { display: flex; flex-wrap: wrap; gap: .45rem; margin: 0; padding: 0; list-style: none; }
-.adaptive-steps :is(button,.adaptive-steps__item) {
-    display: flex; align-items: center; gap: .45rem; min-block-size: 44px; text-align: start;
-    padding: .35rem .65rem; border: 1px solid var(--ui-border, ButtonBorder); border-radius: .65rem;
-    background: transparent; color: inherit; font: inherit; overflow-wrap: anywhere;
+.adaptive-steps {
+    --step-gap: .5rem;
+    --step-marker-size: 28px;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--step-gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
+
+.adaptive-steps > li { position: relative; min-inline-size: 0; }
+
+.adaptive-steps > li:not(:last-child)::before,
+.adaptive-steps > li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    inset-block-start: calc(var(--step-marker-size) / 2 - 1px);
+    inset-inline-start: 50%;
+    inline-size: calc(100% + var(--step-gap));
+    block-size: 2px;
+    pointer-events: none;
+    background: var(--ui-border);
+}
+
+.adaptive-steps > li:not(:last-child)::after {
+    background: var(--ui-link);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 220ms var(--ui-motion);
+}
+
+.adaptive-steps:dir(rtl) > li::after { transform-origin: right; }
+.adaptive-steps > .reached:not(:last-child)::after { transform: scaleX(1); }
+
+.adaptive-steps__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    inline-size: 100%;
+    min-block-size: 44px;
+    padding: 0 .25rem .25rem;
+    border: 0;
+    border-radius: .5rem;
+    background: transparent;
+    color: var(--ui-text-secondary);
+    font: inherit;
+    font-size: .8rem;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.adaptive-steps__marker {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    flex: none;
+    inline-size: var(--step-marker-size);
+    block-size: var(--step-marker-size);
+    border: 1px solid var(--ui-border);
+    border-radius: 50%;
+    background: var(--ui-surface);
+    font-weight: 700;
+}
+
+.adaptive-steps .current .adaptive-steps__item { color: var(--ui-text-primary); font-weight: 700; }
+.adaptive-steps :is(.current, .reached) .adaptive-steps__marker {
+    border-color: var(--ui-link);
+    color: var(--ui-link);
+    box-shadow: inset 0 0 0 1px var(--ui-link);
+}
+
 .adaptive-steps button { cursor: pointer; }
-.adaptive-steps :is(.current,.reached) :is(button,.adaptive-steps__item), .adaptive-steps button:focus-visible { border-color: var(--ui-primary, Highlight); }
-.adaptive-steps button:focus-visible { outline: 2px solid var(--ui-primary, Highlight); }
-.adaptive-steps .current { font-weight: 700; }
-@media (max-width: 420px) {
-    .adaptive-steps { flex-direction: column; }
-    .adaptive-steps :is(button,.adaptive-steps__item) { inline-size: 100%; }
+.adaptive-steps button:hover { color: var(--ui-link); }
+.adaptive-steps button:focus-visible { outline: 2px solid var(--ui-link); outline-offset: 2px; }
+
+@media (max-width: 540px) {
+    .adaptive-steps { --step-gap: .25rem; grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
+    .adaptive-steps__item {
+        flex-direction: row;
+        gap: .65rem;
+        padding: 8px 0;
+        text-align: start;
+    }
+    .adaptive-steps > li:not(:last-child)::before,
+    .adaptive-steps > li:not(:last-child)::after {
+        inset-block-start: calc(8px + var(--step-marker-size) / 2);
+        inset-inline-start: calc(var(--step-marker-size) / 2 - 1px);
+        inline-size: 2px;
+        block-size: calc(100% + var(--step-gap));
+    }
+    .adaptive-steps > li:not(:last-child)::after,
+    .adaptive-steps:dir(rtl) > li:not(:last-child)::after {
+        transform: scaleY(0);
+        transform-origin: top;
+    }
+    .adaptive-steps > .reached:not(:last-child)::after,
+    .adaptive-steps:dir(rtl) > .reached:not(:last-child)::after { transform: scaleY(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .adaptive-steps > li:not(:last-child)::after { transition: none; }
 }

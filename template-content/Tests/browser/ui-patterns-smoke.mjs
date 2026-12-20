@@ -113,6 +113,11 @@ try {
     await pane.getByRole('combobox', { name: 'محل تحویل', exact: true }).selectOption({ label: 'انبار مرکزی' });
     await pane.getByLabel('عنوان درخواست').fill('تأمین مصرفی شیفت صبح');
     await pane.getByRole('button', { name: 'ادامه', exact: true }).click();
+    const firstStep = pane.locator('.adaptive-steps li.reached').first();
+    assert.equal(await firstStep.locator('.adaptive-steps__marker').innerText(), '✓');
+    assert.equal(await firstStep.evaluate(step => getComputedStyle(step, '::after').transitionDuration), '0.22s');
+    assert.equal(await firstStep.evaluate(step => getComputedStyle(step, '::after').transformOrigin.split(' ')[0]),
+        await firstStep.evaluate(step => getComputedStyle(step, '::after').width));
     await pane.getByTestId('request-line').first().getByRole('combobox', { name: 'کالا', exact: true }).selectOption({ label: 'دستکش ایمنی' });
     const firstLine = pane.getByTestId('request-line').first();
     const quantity = firstLine.getByLabel('تعداد', { exact: true });
@@ -232,6 +237,9 @@ try {
         await mobileWizard.getByLabel('عنوان درخواست').fill('درخواست نمونه با کیبورد');
         const mobileContinue = mobileWizard.getByRole('button', { name: 'ادامه', exact: true });
         await mobileContinue.press('Enter');
+        const mobileStep = mobileWizard.locator('.adaptive-steps li.reached').first();
+        assert.equal(await mobileStep.evaluate(step => getComputedStyle(step.parentElement).gridAutoFlow), 'row');
+        assert.equal(await mobileStep.evaluate(step => getComputedStyle(step, '::after').transitionDuration), '0s');
         const mobileLine = mobileWizard.getByTestId('request-line').first();
         await mobileLine.getByRole('combobox', { name: 'کالا', exact: true }).selectOption({ label: 'دستکش ایمنی' });
         const mobileQuantity = mobileLine.getByLabel('تعداد', { exact: true });

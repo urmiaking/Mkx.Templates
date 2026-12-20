@@ -57,4 +57,25 @@ public sealed class CardListBufferTests
         Assert.Equal(4, buffer.Offset);
         Assert.False(buffer.HasMore);
     }
+
+    [Fact]
+    public void RefreshKeepsRecordsUntilSuccessAndReplacesKeysAndOffset()
+    {
+        var buffer = new CardListBuffer<int>();
+        buffer.Apply(new([1, 2], 2), x => x);
+
+        buffer.Apply(new([], 0, "error"), replace: true);
+        Assert.Equal(new[] { 1, 2 }, buffer.Items);
+        Assert.Equal(2, buffer.Offset);
+
+        buffer.Apply(new([2], 1), x => x, replace: true);
+        Assert.Equal(new[] { 2 }, buffer.Items);
+        Assert.Equal(1, buffer.Offset);
+        Assert.Null(buffer.Error);
+
+        buffer.Apply(new([], 0), replace: true);
+        Assert.True(buffer.HasLoaded);
+        Assert.Empty(buffer.Items);
+        Assert.False(buffer.HasMore);
+    }
 }

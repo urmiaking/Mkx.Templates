@@ -8,28 +8,33 @@
     {
         <div class="ui-card-list-toolbar">@ToolBarContent</div>
     }
-    @if (_buffer.HasLoaded)
-    {
-        <div class="ui-list-summary" role="status">@_buffer.Total.ToString("N0") مورد</div>
-    }
-    <div class="ui-card-grid" role="list" aria-label="@Label">
-        @for (var i = 0; i < _buffer.Items.Count; i++)
-        {
-            var item = _buffer.Items[i];
-            <article class="ui-record-card" role="listitem" @key="@(ItemKey?.Invoke(item) ?? i)">
-                @ItemTemplate(item)
-            </article>
-        }
-        @if (_loading)
-        {
-            @for (var i = 0; i < (_buffer.HasLoaded ? 2 : 4); i++)
+    <div class="ui-list-summary" role="status">
+        @if (_buffer.HasLoaded) { <text>@_buffer.Total.ToString("N0") مورد</text> }
+    </div>
+    <div class="ui-card-list-stage @(IsInitialLoading ? "is-initial-loading" : null)">
+        <div class="ui-card-grid ui-card-list-results" role="list" aria-label="@Label">
+            @for (var i = 0; i < _buffer.Items.Count; i++)
             {
-                <div class="ui-record-card ui-record-skeleton" aria-hidden="true">
-                    <div class="ui-skeleton-row"><span class="ui-skeleton ui-skeleton-avatar"></span><div><span class="ui-skeleton"></span><span class="ui-skeleton"></span></div></div>
-                    <div class="ui-skeleton-row"><span class="ui-skeleton"></span><span class="ui-skeleton"></span></div>
-                    <span class="ui-skeleton ui-skeleton-footer"></span>
-                </div>
+                var item = _buffer.Items[i];
+                <article class="ui-record-card" role="listitem" @key="@(ItemKey?.Invoke(item) ?? i)">
+                    @ItemTemplate(item)
+                </article>
             }
+            @if (_loading && _buffer.HasLoaded && !_refreshing)
+            {
+                @RecordSkeleton
+                @RecordSkeleton
+            }
+        </div>
+        <div class="ui-card-grid ui-card-list-placeholders" aria-hidden="true">
+            @for (var i = 0; i < 4; i++) { @RecordSkeleton }
+        </div>
+        @if (IsEmpty)
+        {
+            <div class="ui-card-list-empty">
+                @if (NoRecordsContent is null) { <UiEmptyState /> }
+                else { @NoRecordsContent }
+            </div>
         }
     </div>
     @if (_loading)
@@ -43,15 +48,11 @@
             <UiButton OnClick="LoadMoreAsync">تلاش دوباره</UiButton>
         </div>
     }
-    else if (_buffer.HasLoaded && _buffer.Items.Count == 0)
-    {
-        <div class="ui-empty">@(NoRecordsContent ?? DefaultEmpty)</div>
-    }
-    else if (_buffer.HasLoaded && !_buffer.HasMore)
+    else if (_buffer.HasLoaded && !IsEmpty && !_buffer.HasMore)
     {
         <div class="ui-list-end">همه موارد نمایش داده شدند</div>
     }
-    else if (_manualLoading)
+    else if (_manualLoading && !IsEmpty)
     {
         <div class="ui-list-message"><UiButton Variant="Variant.Outlined" OnClick="LoadMoreAsync">بارگذاری بیشتر</UiButton></div>
     }
@@ -68,9 +69,19 @@
     [Parameter] public string Label { get; set; } = "فهرست اطلاعات";
     [Parameter] public string? Class { get; set; }
 
-    private static readonly RenderFragment DefaultEmpty = builder => builder.AddContent(0, "موردی یافت نشد.");
+    private static readonly RenderFragment RecordSkeleton = @<div class="ui-record-card ui-record-skeleton" aria-hidden="true">
+        <div class="ui-skeleton-row">
+            <span class="ui-skeleton ui-skeleton-avatar"></span>
+            <div><span class="ui-skeleton"></span><span class="ui-skeleton"></span></div>
+        </div>
+        <div class="ui-skeleton-row"><span class="ui-skeleton"></span><span class="ui-skeleton"></span></div>
+        <span class="ui-skeleton ui-skeleton-footer"></span>
+    </div>;
+
     private readonly CardListBuffer<T> _buffer = new();
-    private bool _loading = true, _disposed, _manualLoading;
+    private bool _loading = true, _disposed, _manualLoading, _refreshing;
+    private bool IsInitialLoading => _loading && !_buffer.HasLoaded;
+    private bool IsEmpty => !_loading && _buffer.HasLoaded && _buffer.Error is null && _buffer.Items.Count == 0;
     private int _generation, _armedGeneration = -1, _armedOffset = -1;
     private CancellationTokenSource? _request;
     private ElementReference _sentinel;
@@ -128,7 +139,11 @@
         generation == _generation && !_loading && _buffer.Error is null
             ? LoadMoreAsync() : Task.CompletedTask);
 
-    public Task ReloadAsync()
+    public Task ReloadAsync() => RestartAsync(keepItems: false);
+
+    public Task RefreshAsync() => RestartAsync(keepItems: _buffer.Items.Count > 0);
+
+    private Task RestartAsync(bool keepItems)
     {
         if (_disposed) return Task.CompletedTask;
         _generation++;
@@ -136,13 +151,14 @@
         _request?.Dispose();
         _request = null;
         _loading = false;
-        _buffer.Reset();
+        _refreshing = keepItems;
+        if (!keepItems) _buffer.Reset();
         return LoadMoreAsync();
     }
 
     private async Task LoadMoreAsync()
     {
-        if (_disposed || _loading || !_buffer.HasMore) return;
+        if (_disposed || _loading || (!_refreshing && !_buffer.HasMore)) return;
         _request?.Dispose();
         _request = new();
         var token = _request.Token;
@@ -152,9 +168,13 @@
         await InvokeAsync(StateHasChanged);
         try
         {
-            var result = await ServerData(new(_buffer.Offset, Math.Clamp(BatchSize, 1, 100)), token);
+            var take = Math.Clamp(_refreshing ? Math.Max(BatchSize, _buffer.Offset) : BatchSize, 1, 100);
+            var result = await ServerData(new(_refreshing ? 0 : _buffer.Offset, take), token);
             if (!token.IsCancellationRequested && !_disposed && generation == _generation)
-                _buffer.Apply(result, ItemKey);
+            {
+                _buffer.Apply(result, ItemKey, replace: _refreshing);
+                if (result.Error is null) _refreshing = false;
+            }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)

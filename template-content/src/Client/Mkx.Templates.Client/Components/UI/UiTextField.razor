@@ -3,23 +3,24 @@
     <span>@(Label ?? Placeholder) @if (Required) { <span aria-hidden="true">*</span> }</span>
     @if (Lines > 1)
     {
-        <textarea @attributes="Attributes" id="@_id" rows="@Lines" value="@Value" placeholder="@Placeholder" maxlength="@MaxLength" required="@Required" disabled="@Disabled" aria-invalid="@HasError" aria-describedby="@(_id + "-error")" @oninput="ChangedAsync"></textarea>
+        <textarea @attributes="Attributes" @ref="_input" id="@_id" rows="@Lines" value="@Value" placeholder="@Placeholder" maxlength="@MaxLength" required="@Required" disabled="@Disabled" aria-invalid="@HasError" aria-describedby="@DescriptionIds" @oninput="ChangedAsync"></textarea>
     }
     else if (!string.IsNullOrEmpty(LeadingIcon))
     {
         <span class="ui-input-with-icon">
             <UiIcon Icon="@LeadingIcon" />
-            <input @attributes="Attributes" id="@_id" type="@NativeType" value="@Value" placeholder="@Placeholder" maxlength="@MaxLength" required="@Required" disabled="@Disabled" aria-invalid="@HasError" aria-describedby="@(_id + "-error")" @oninput="ChangedAsync" />
+            <input @attributes="Attributes" @ref="_input" id="@_id" type="@NativeType" value="@Value" placeholder="@Placeholder" maxlength="@MaxLength" required="@Required" disabled="@Disabled" aria-invalid="@HasError" aria-describedby="@DescriptionIds" @oninput="ChangedAsync" />
         </span>
     }
     else
     {
-        <input @attributes="Attributes" id="@_id" type="@NativeType" value="@Value" placeholder="@Placeholder" maxlength="@MaxLength" required="@Required" disabled="@Disabled" aria-invalid="@HasError" aria-describedby="@(_id + "-error")" @oninput="ChangedAsync" />
+        <input @attributes="Attributes" @ref="_input" id="@_id" type="@NativeType" value="@Value" placeholder="@Placeholder" maxlength="@MaxLength" required="@Required" disabled="@Disabled" aria-invalid="@HasError" aria-describedby="@DescriptionIds" @oninput="ChangedAsync" />
     }
     <span id="@(_id + "-error")" class="ui-field-error" role="@(HasError ? "alert" : null)">@DisplayedError</span>
 </label>
 @code {
     private readonly string _id = "field-" + Guid.NewGuid().ToString("N");
+    private ElementReference _input;
     private string? _error;
     private CancellationTokenSource? _debounce;
     [CascadingParameter] private UiForm? Form { get; set; }
@@ -30,6 +31,7 @@
     [Parameter] public string? Label { get; set; }
     [Parameter] public string? Placeholder { get; set; }
     [Parameter] public string? LeadingIcon { get; set; }
+    [Parameter] public string? DescriptionId { get; set; }
     [Parameter] public string? Class { get; set; }
     [Parameter] public string? Style { get; set; }
     [Parameter] public bool Required { get; set; }
@@ -46,6 +48,10 @@
     private string? DisplayedError => ErrorText ?? _error ?? ContextError;
     private bool HasError => Error || !string.IsNullOrEmpty(_error) || !string.IsNullOrEmpty(ContextError);
     private string NativeType => InputType == InputType.Telephone ? "tel" : InputType.ToString().ToLowerInvariant();
+    private string DescriptionIds => DescriptionId is null ? $"{_id}-error" : $"{_id}-error {DescriptionId}";
+
+    public ValueTask FocusAsync() => _input.FocusAsync();
+
     protected override void OnInitialized()
     {
         Form?.Register(ValidateAsync);

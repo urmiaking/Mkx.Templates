@@ -10,6 +10,7 @@ namespace Mkx.Templates.Client.Pages.Users;
 public partial class Index
 {
     private UiCardList<UserDto>? _table;
+    private UiTextField? _searchField;
     private bool _loadFailed;
     private string _searchQuery = string.Empty;
     private bool _isDisabled;
@@ -48,6 +49,12 @@ public partial class Index
         await LoadUsersAsync();
     }
 
+    private async Task ClearEmptyFilters()
+    {
+        if (_searchField is not null) await _searchField.FocusAsync();
+        await ResetFilters();
+    }
+
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
@@ -75,6 +82,7 @@ public partial class Index
         if (_table is not null) { await _table.ReloadAsync(); }
     }
     private Task LoadUsersAsync() => _table?.ReloadAsync() ?? Task.CompletedTask;
+    private Task RefreshUsersAsync() => _table?.RefreshAsync() ?? Task.CompletedTask;
 
     private async Task OpenAddUserDialog()
     {
@@ -89,7 +97,7 @@ public partial class Index
         var dialog = await DialogService.ShowAsync<UserDialog>("افزودن کاربر جدید", parameters, options);
         var result = await dialog.Result;
 
-        if (result is { Canceled: false }) await LoadUsersAsync();
+        if (result is { Canceled: false }) await RefreshUsersAsync();
     }
 
     private async Task OpenEditUserDialog(UserDto user)
@@ -114,7 +122,7 @@ public partial class Index
         var dialog = await DialogService.ShowAsync<UserDialog>("ویرایش اطلاعات کاربر", parameters, options);
         var result = await dialog.Result;
 
-        if (result is { Canceled: false }) await LoadUsersAsync();
+        if (result is { Canceled: false }) await RefreshUsersAsync();
     }
 
     private async Task ManageUserClaims(UserDto user)
@@ -145,7 +153,7 @@ public partial class Index
                 async () =>
                 {
                     AddSuccessToast($"دسترسی‌های کاربر '{user.Name}' با موفقیت بروزرسانی شد.");
-                    await LoadUsersAsync();
+                    await RefreshUsersAsync();
                 });
         }
     }
@@ -165,7 +173,8 @@ public partial class Index
                 async () =>
                 {
                     AddSuccessToast($"کاربر '{user.Name}' با موفقیت حذف شد.");
-                    await LoadUsersAsync();
+                    if (_searchField is not null) await _searchField.FocusAsync();
+                    await RefreshUsersAsync();
                 });
         }
     }

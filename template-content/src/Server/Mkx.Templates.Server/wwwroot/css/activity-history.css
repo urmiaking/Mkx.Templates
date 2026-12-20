@@ -543,9 +543,9 @@
 .users-list .users-filters { grid-template-columns: minmax(0, 1.8fr) minmax(112px, 1fr) minmax(118px, 1fr) auto; }
 .users-record-list { gap: 0; }
 .users-record-list > .ui-list-summary { padding: 8px 18px; }
-.users-record-list > .ui-card-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.users-record-list .ui-card-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .users-list .users-columns,
-.users-record-list .ui-record-card:not(.ui-record-skeleton) {
+.users-record-list .ui-record-card {
     grid-template-columns: minmax(130px, 1.4fr) minmax(108px, 1.25fr) minmax(92px, 1fr) minmax(85px, .7fr) 112px;
     align-items: center;
     gap: 10px;
@@ -571,7 +571,16 @@
 .users-record-list .ui-record-field > .users-mobile-label { display: none; }
 .users-record-list .users-actions { margin: 0; padding: 0; border: 0; justify-content: flex-start; }
 .users-record-list .users-actions .ui-icon-button { width: 34px; height: 38px; padding: 4px; }
-.users-record-list .ui-record-skeleton { border: 0; border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--ui-border); min-height: 80px; }
+.users-record-list .ui-record-skeleton {
+    display: grid;
+    min-height: 80px;
+    padding-block: 12px;
+    border: 0;
+    border-bottom: 1px solid var(--ui-border);
+    border-radius: 0;
+    box-shadow: none;
+}
+.users-record-list .ui-record-skeleton .ui-skeleton-footer { grid-column: -2; margin-block: 0; }
 .users-record-list .ui-list-end, .users-record-list .ui-list-message { padding: 14px; }
 @container (max-width: 680px) {
     .users-list .users-columns { display: none; }
@@ -580,7 +589,7 @@
     .users-list .users-filters > .users-desktop-filter, .users-list .users-filters > .log-desktop-reset { display: none; }
     .users-list .log-mobile-filter { display: inline-grid; place-items: center; position: relative; width: 44px; height: 44px; padding: 0; }
     .users-list .log-filter-count { position: absolute; inset-block-start: 2px; inset-inline-end: 2px; min-width: 16px; height: 16px; padding-inline: 2px; border-radius: 50%; background: var(--ui-primary); color: #fff; font-size: .7rem; line-height: 16px; text-align: center; }
-    .users-record-list > .ui-card-grid { gap: 8px; padding: 0 10px 8px; }
+    .users-record-list .ui-card-grid { gap: 8px; padding: 0 10px 8px; }
     .users-record-list .ui-record-card:not(.ui-record-skeleton) {
         grid-template-columns: minmax(0, 1fr) minmax(0, auto);
         grid-template-areas: "identity role" "contact contact" "claims actions";
@@ -599,7 +608,16 @@
     .users-record-list .users-actions > div { gap: 0 !important; }
     .users-record-list .users-claims-chip { padding: 3px 7px; }
     .users-record-list .users-actions .ui-icon-button { width: 44px; height: 44px; }
-    .users-record-list .ui-record-skeleton { min-height: 116px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius); }
+    .users-record-list .ui-record-skeleton {
+        display: flex;
+        align-items: stretch;
+        min-height: 116px;
+        padding: 10px 12px;
+        gap: 6px;
+        border: 1px solid var(--ui-border);
+        border-radius: var(--ui-radius);
+    }
+    .users-record-list .ui-record-skeleton .ui-skeleton-footer { margin-block-start: auto; }
 }
 @media (max-width: 959px) {
     .users-list .users-filters { grid-template-columns: minmax(0, 1fr) 44px; }

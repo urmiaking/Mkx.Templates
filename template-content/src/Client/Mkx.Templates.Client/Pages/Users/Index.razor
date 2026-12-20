@@ -31,7 +31,7 @@ else
             <div class="log-list-heading"><h2>فهرست کاربران</h2></div>
             <div class="log-sticky-toolbar">
                 <div class="log-filters users-filters">
-                    <UiTextField Label="جست‌وجو" Value="@_searchQuery" ValueChanged="SearchChanged" DebounceInterval="350"
+                    <UiTextField @ref="_searchField" Label="جست‌وجو" Value="@_searchQuery" ValueChanged="SearchChanged" DebounceInterval="350"
                                  Placeholder="نام، نام کاربری، ایمیل یا تلفن" MaxLength="200" />
                     <div class="log-desktop-period users-desktop-filter">
                         <UiSelect T="string" Label="نقش" Value="@_role" ValueChanged="RoleChanged" ShowPlaceholder="false">
@@ -136,7 +136,17 @@ else
                     </footer>
                 </ItemTemplate>
                 <NoRecordsContent>
-                    <p class="pa-4 text-center ui-color-secondary">هیچ کاربری یافت نشد.</p>
+                    @if (HasFilters)
+                    {
+                        <UiEmptyState Title="کاربری مطابق جست‌وجو و فیلترها پیدا نشد" Icon="filter"
+                                      Description="جست‌وجو را تغییر دهید یا فیلترها را پاک کنید.">
+                            <UiButton Variant="Variant.Outlined" StartIcon="close" OnClick="ClearEmptyFilters">پاک کردن فیلترها</UiButton>
+                        </UiEmptyState>
+                    }
+                    else
+                    {
+                        <UiEmptyState Title="هنوز کاربری ثبت نشده است" Icon="users" />
+                    }
                 </NoRecordsContent>
 
             </UiCardList>

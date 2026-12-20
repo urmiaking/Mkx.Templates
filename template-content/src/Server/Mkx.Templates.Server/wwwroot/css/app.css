@@ -3513,12 +3513,41 @@ textarea {
 /* Mobile-first record lists: natural scrolling, adaptive columns and skeleton batches. */
 .ui-card-list { min-width: 0; display: grid; gap: 12px; }
 .ui-card-list-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
-.ui-list-summary { color: var(--ui-text-secondary); font-size: 12px; }
+.ui-list-summary { color: var(--ui-text-secondary); font-size: 12px; line-height: 1.5; min-block-size: 1.5em; box-sizing: content-box; }
 .ui-card-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
     align-items: stretch;
     gap: 12px;
+}
+.ui-card-list-stage { position: relative; display: grid; min-inline-size: 0; }
+.ui-card-list-stage > * { grid-area: 1 / 1; min-inline-size: 0; }
+.ui-card-list-results { align-content: start; transition: opacity 200ms var(--ui-motion); }
+.ui-card-list-placeholders {
+    position: absolute;
+    inset: 0;
+    align-content: start;
+    overflow: clip;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 200ms var(--ui-motion), visibility 0s 200ms;
+}
+.ui-card-list-stage.is-initial-loading .ui-card-list-results { opacity: 0; transition: none; }
+.ui-card-list-stage.is-initial-loading .ui-card-list-placeholders {
+    position: relative;
+    inset: auto;
+    opacity: 1;
+    visibility: visible;
+    transition: none;
+}
+.ui-card-list-stage:not(.is-initial-loading) .ui-card-list-placeholders .ui-skeleton { animation: none; }
+.ui-card-list-empty { animation: ui-list-empty-enter 220ms var(--ui-motion) both; }
+.ui-card-list-empty .ui-empty-symbol { animation: none; }
+.ui-card-list-empty:focus-within { animation: none; }
+@keyframes ui-list-empty-enter {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
 }
 .ui-record-card {
     display: flex;
@@ -3583,7 +3612,8 @@ a.ui-record-title:hover { text-decoration: underline; }
     .ui-card-list-toolbar > .ui-field { flex: 1; min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .ui-record-skeleton .ui-skeleton { animation: none; }
+    .ui-record-skeleton .ui-skeleton, .ui-card-list-empty { animation: none; }
+    .ui-card-list-results, .ui-card-list-placeholders { transition: none; }
 }
 
 /* Compact connection status on the existing profile avatar. */

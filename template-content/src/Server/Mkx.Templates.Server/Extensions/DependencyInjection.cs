@@ -11,6 +11,7 @@ using Mkx.Templates.Sdk.Shared.Extensions;
 using Mkx.Templates.Server.Common;
 using Mkx.Templates.Server.Services;
 using Mkx.Templates.Shared.Authorization;
+using Mkx.Templates.Shared.Utilities;
 
 namespace Mkx.Templates.Server.Extensions;
 
@@ -101,8 +102,8 @@ public static class DependencyInjection
                 options.Password.RequireLowercase = false;
                 options.Password.RequireUppercase = false;
                 options.Password.RequireNonAlphanumeric = false;
-                options.Password.RequiredLength = 8;
-                options.Password.RequiredUniqueChars = 4;
+                options.Password.RequiredLength = PasswordRequirements.MinimumLength;
+                options.Password.RequiredUniqueChars = PasswordRequirements.MinimumUniqueCharacters;
 
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
                 options.Lockout.MaxFailedAccessAttempts = 5;
