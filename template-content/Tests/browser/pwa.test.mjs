@@ -47,7 +47,8 @@ test('offline navigation uses public fallback and never a saved authenticated sh
     assert.equal(app.stores.get('Mkx.Templates-static-test-build').has('https://example.test/users'),false);
     app.goOffline(); const response = await app.dispatch('fetch',{request:request('/users',{mode:'navigate'})}); assert.match(await response.text(),/offline-page/);
 });
-function page({ dirty = false, firstInstall = false, waiting = true } = {}) {
+function page({ dirty = false, firstInstall = false, waiting = true, local, session,
+    agent = 'test', path = '/dashboard', standalone = false } = {}) {
     const helper = readFileSync(new URL('../../src/Server/Mkx.Templates.Server/wwwroot/js/pwa-helper.js', import.meta.url), 'utf8');
     const handlers = new Map(), docHandlers = new Map(), winHandlers = new Map(), loadHandlers = [], messages = [], timers = new Map();
     const intervals = [], panels = [];
@@ -56,19 +57,19 @@ function page({ dirty = false, firstInstall = false, waiting = true } = {}) {
     const registration = { waiting: waiting ? nextWorker : null, installing: null, addEventListener: (name, handler) => handlers.set(name, handler),
         update: async () => { checks++; } };
     const serviceWorker = { controller: firstInstall ? null : {}, addEventListener: (name, action) => handlers.set(name, action), register: async () => registration };
-    const document = { visibilityState: 'visible', readyState: 'loading', addEventListener: (name, action) => docHandlers.set(name, action), querySelector: () => dirty ? {} : null,
-        getElementById: () => null, body: { append(panel) { panels.push(panel); } },
+    const document = { baseURI: 'https://example.test/', visibilityState: 'visible', readyState: 'loading', addEventListener: (name, action) => docHandlers.set(name, action), querySelector: () => dirty ? {} : null,
+        getElementById: id => panels.find(p => p.id === id && !p.removed), body: { append(panel) { panels.push(panel); } },
         createElement: tag => ({ tag, children: [], textContent: '', setAttribute() {}, removeAttribute(name) { delete this[name]; }, append(...children) { this.children.push(...children); }, remove() { this.removed = true; } }) };
-    const context = { document, navigator: { userAgent: 'test', serviceWorker },
-        window: { addEventListener: (name, action) => { if (name === 'load') loadHandlers.push(action); else winHandlers.set(name, action); } },
-        location: { reload: () => reloads++ }, sessionStorage: { getItem: () => null, setItem() {} },
+    const context = { URL, document, navigator: { userAgent: agent, standalone, serviceWorker },
+        window: { localStorage: local, sessionStorage: session, addEventListener: (name, action) => { if (name === 'load') loadHandlers.push(action); else winHandlers.set(name, action); } },
+        location: { pathname: path, reload: () => reloads++ }, sessionStorage: { getItem: () => null, setItem() {} },
         matchMedia: () => ({ matches: false }), Date: { now: () => now },
         setTimeout: callback => { const id = ++timerId; timers.set(id, callback); return id; },
         clearTimeout: id => timers.delete(id), setInterval: callback => intervals.push(callback) };
     vm.runInNewContext(helper, context);
     return {
         messages, panels, registration, nextWorker, docHandlers, winHandlers, handlers,
-        start: () => loadHandlers[0](),
+        start: () => loadHandlers[0](), onLoad: () => loadHandlers.at(-1)(),
         rerun: () => vm.runInNewContext(helper, context),
         get loadCount() { return loadHandlers.length; },
         setDirty: value => { dirty = value; },
@@ -479,4 +480,55 @@ test('DOMContentLoaded starts the update lifecycle before load without duplicate
     await app.start();
     assert.equal(app.messages.filter(x => x.action === 'activateUpdate').length, 1);
     assert.equal(app.panels.length, 1);
+});
+
+function storage() {
+    const data = new Map();
+    return { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
+}
+function installEvent(app) {
+    let nativeCalls = 0, prevented = 0;
+    app.winHandlers.get('beforeinstallprompt')({ preventDefault: () => prevented++, prompt: () => nativeCalls++, userChoice: Promise.resolve() });
+    assert.equal(prevented, 1);
+    return { calls: () => nativeCalls, panel: app.panels.find(p => p.id === 'pwa-install' && !p.removed) };
+}
+test('Later suppresses re-offers after reload and in another session, without triggering native installation', () => {
+    const local = storage(), app = page({ local, session: storage() });
+    const { panel, calls } = installEvent(app);
+    assert.equal(panel.children[1].children[0].className, 'ui-button ui-button-filled');
+    panel.children[1].children[1].onclick();
+    assert.equal(calls(), 0);
+    assert.ok(panel.removed);
+    assert.equal(installEvent(app).panel, undefined);
+    assert.equal(installEvent(page({ local, session: storage() })).panel, undefined);
+});
+test('denied local storage uses the session; fully disabled storage suppresses for the current document', () => {
+    const unavailable = { getItem() { throw Error('denied'); }, setItem() { throw Error('denied'); } };
+    const session = storage();
+    installEvent(page({ local: unavailable, session })).panel.children[1].children[1].onclick();
+    assert.equal(installEvent(page({ local: unavailable, session })).panel, undefined);
+    const app = page({ local: unavailable, session: unavailable });
+    installEvent(app).panel.children[1].children[1].onclick();
+    assert.equal(installEvent(app).panel, undefined);
+});
+test('the native prompt only opens on Install; account and standalone pages stay clear', async () => {
+    const app = page(), { panel, calls } = installEvent(app);
+    assert.equal(calls(), 0);
+    await panel.children[1].children[0].onclick();
+    assert.equal(calls(), 1);
+    assert.ok(panel.removed);
+    assert.equal(installEvent(page({ path: '/Account/Login' })).panel, undefined);
+    assert.equal(installEvent(page({ standalone: true })).panel, undefined);
+    app.winHandlers.get('appinstalled')();
+    assert.equal(installEvent(app).panel, undefined);
+});
+test('iOS manual installation hint respects acknowledgement across sessions and historical session dismissal', () => {
+    const local = storage(), app = page({ local, agent: 'iPhone' });
+    app.onLoad();
+    assert.equal(app.panels[0].id, 'pwa-ios');
+    app.panels[0].children[1].children[0].onclick();
+    const reopened = page({ local, agent: 'iPhone' }); reopened.onLoad();
+    assert.equal(reopened.panels.length, 0);
+    const legacy = storage(); legacy.setItem('pwa-install','dismissed');
+    assert.equal(installEvent(page({ session: legacy })).panel, undefined);
 });

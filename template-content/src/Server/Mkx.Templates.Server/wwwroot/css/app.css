@@ -3621,3 +3621,51 @@ a.ui-record-title:hover { text-decoration: underline; }
 .workspace-avatar-connection { position:absolute; inset-inline-end:-1px; bottom:-1px; width:12px; height:12px; border:2px solid var(--ui-surface,#fff); border-radius:50%; background:#94a3b8; }
 html[data-mkx-connection="online"] .workspace-avatar-connection { background:#22c55e; }
 html[data-mkx-connection="offline"] .workspace-avatar-connection { background:#ef4444; }
+
+/* Optional installation invitation. Keep the independent update progress panel unchanged. */
+.pwa-toast.pwa-install-offer {
+    inset: auto max(12px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
+    max-width: 570px;
+    width: auto;
+    margin: 0 auto;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+    gap: 12px;
+    color: var(--ui-text-primary);
+    background: var(--ui-surface);
+    border: 1px solid color-mix(in srgb,var(--ui-primary) 30%,var(--ui-border));
+    border-radius: var(--ui-radius);
+    box-shadow: 0 12px 34px color-mix(in srgb,var(--ui-primary) 16%,transparent), 0 2px 10px #051a2b12;
+    animation: pwa-install-enter 280ms var(--ui-motion) both;
+}
+.pwa-install-intro { display:flex; align-items:center; gap:10px; min-inline-size:0; }
+.pwa-install-icon { flex:0 0 42px; inline-size:42px; block-size:42px; border-radius:11px; object-fit:contain; }
+.pwa-install-copy { min-inline-size:0; }
+.pwa-install-copy > strong { display:block; font-size: .875rem; color:var(--ui-heading); }
+.pwa-install-copy > p { margin:2px 0 0; font-size:.8rem; line-height:1.65; color:var(--ui-text-secondary); overflow-wrap:anywhere; }
+.pwa-install-actions { display:flex; gap:8px; align-items:center; }
+.pwa-install-actions .ui-button { min-block-size:44px; margin:0; padding-inline:14px; }
+.pwa-install-actions .ui-button:focus-visible { outline:2px solid var(--ui-link); outline-offset:2px; }
+:root[data-theme=dark] .pwa-toast.pwa-install-offer { box-shadow:0 12px 34px #0007, 0 2px 8px #0004; }
+@keyframes pwa-install-enter { from { opacity:0; transform:translateY(14px) scale(.98); } to { opacity:1; transform:none; } }
+@media(max-width:959.98px) {
+    body:has(.workspace-bottom-nav) .pwa-toast.pwa-install-offer {
+        bottom:calc(94px + env(safe-area-inset-bottom,0px));
+    }
+}
+@media(max-width:480px) {
+    .pwa-toast.pwa-install-offer { grid-template-columns:minmax(0,1fr); gap:9px; }
+    .pwa-install-actions { justify-content:flex-end; }
+    .pwa-install-actions .ui-button-filled { min-inline-size:84px; }
+}
+@media(prefers-reduced-motion:reduce) {
+    .pwa-toast.pwa-install-offer { animation:none; }
+}
+@media print { .pwa-toast.pwa-install-offer { display:none!important; } }
+/* Keep the offer out of the way of critical actions and modal/keyboard input.
+   :has also covers client navigation on browsers without the Navigation API. */
+body:has(dialog[open], .workspace-menu-scrim, [data-unsaved="true"],
+         .ui-form[aria-busy="true"], form[aria-busy="true"], #app-loading:not([hidden]),
+         #pwa-update, input:focus, textarea:focus, select:focus) .pwa-install-offer { display:none!important; }
