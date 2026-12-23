@@ -97,3 +97,8 @@ Run `scripts/verify.ps1`, then inspect desktop/mobile, light/dark, keyboard and 
 
 
 User administration uses the shared sticky activity toolbar and mobile filter dialog with role and direct-claim filters on the server before pagination. UiCardList incrementally loads bounded batches with document scrolling, retry and cancellation, desktop rows and compact mobile cards. The role badge appears beside the user identity and long labels truncate with full title text; claims count shares the action row. Role administration uses the same toolbar, desktop rows and compact cards; its bounded built-in role list is filtered locally. Keep UiTable for existing paginated sample and other consumers.
+
+
+### Optional PWA installation invitation
+
+Use the app's own icon and theme buttons in a compact, bottom-centered invitation above the mobile navigation. Install opens the browser prompt only from a user click. “Later” declines the automatic invitation for this app scope on this browser, including after refresh or reopening; private/disabled storage falls back to the session, then the current visit. Clearing site data resets the preference. The browser's own install menu remains available. Standalone and account pages have no offer. Open dialogs, editing controls and the independent update panel take precedence. The iOS Add to Home Screen hint follows the same preference.

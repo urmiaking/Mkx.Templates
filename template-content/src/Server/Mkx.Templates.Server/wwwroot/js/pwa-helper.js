@@ -22,13 +22,53 @@
     };
     function banner(id, text, label, action) {
         if (document.getElementById(id)) return;
-        const panel = document.createElement('aside'); panel.id = id; panel.className = 'pwa-toast'; panel.setAttribute('aria-live', 'polite');
-        const body = document.createElement('p'); body.textContent = text;
-        const accept = document.createElement('button'); accept.className = 'pwa-btn'; accept.textContent = label;
-        const later = document.createElement('button'); later.className = 'pwa-btn'; later.textContent = 'بعداً';
-        accept.onclick = async () => { accept.disabled = true; try { if (await action() !== false) panel.remove(); } finally { accept.disabled = false; } };
-        later.onclick = () => { panel.remove(); sessionStorage.setItem(id, 'dismissed'); };
-        panel.append(body, accept, later); document.body.append(panel);
+        const panel = document.createElement('aside');
+        panel.id = id;
+        panel.className = 'pwa-toast pwa-install-offer';
+        panel.setAttribute('aria-label', 'پیشنهاد نصب برنامه');
+        const intro = document.createElement('div');
+        intro.className = 'pwa-install-intro';
+        const icon = document.createElement('img');
+        icon.className = 'pwa-install-icon';
+        icon.src = new URL('icon-192.png', document.baseURI).href;
+        icon.alt = '';
+        icon.width = 42;
+        icon.height = 42;
+        const copy = document.createElement('div');
+        copy.className = 'pwa-install-copy';
+        copy.setAttribute('aria-live', 'polite');
+        const title = document.createElement('strong');
+        title.textContent = 'نصب برنامه';
+        const body = document.createElement('p');
+        body.textContent = text;
+        copy.append(title, body);
+        intro.append(icon, copy);
+        const actions = document.createElement('div');
+        actions.className = 'pwa-install-actions';
+        const accept = document.createElement('button');
+        accept.type = 'button';
+        accept.className = 'ui-button ui-button-filled';
+        accept.textContent = label;
+        const later = document.createElement('button');
+        later.type = 'button';
+        later.className = 'ui-button ui-button-outlined';
+        later.textContent = 'بعداً';
+        accept.onclick = async () => {
+            accept.disabled = true;
+            try {
+                if (await action() !== false) panel.remove();
+            } catch {
+                // A browser may invalidate the invitation before the user presses Install.
+                // Installing is optional and must never surface an unhandled page error.
+                panel.remove();
+            } finally {
+                accept.disabled = false;
+            }
+        };
+        later.onclick = () => { dismiss(id); panel.remove(); };
+        panel.append(intro, actions);
+        actions.append(accept, later);
+        document.body.append(panel);
     }
     if ('serviceWorker' in navigator) {
         const workers = navigator.serviceWorker;
@@ -360,16 +400,58 @@
             window.addEventListener('load', start, { once: true });
         }
     }
-    window.addEventListener('beforeinstallprompt', event => {
-        event.preventDefault(); deferredPrompt = event;
-        if (sessionStorage.getItem('pwa-install') !== 'dismissed') banner('pwa-install', 'برای دسترسی سریع‌تر برنامه را نصب کنید.', 'نصب', async () => {
-            await deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null;
-        });
-    });
-    window.addEventListener('appinstalled', () => { document.getElementById('pwa-install')?.remove(); deferredPrompt = null; });
-    window.addEventListener('load', () => {
-        const ios = /iPad|iPhone|iPod/.test(navigator.userAgent);
-        if (ios && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches && sessionStorage.getItem('pwa-ios') !== 'dismissed')
-            banner('pwa-ios', 'برای نصب در Safari از Share و سپس Add to Home Screen استفاده کنید.', 'متوجه شدم', () => { sessionStorage.setItem('pwa-ios', 'dismissed'); });
+    // One decision per installed application scope, independent of account and app version.
+    const appBase = new URL(document.baseURI);
+    const preferenceKey = 'mkx:pwa-install-dismissed:' + appBase.pathname.replace(/\/$/, '');
+    let hiddenForVisit = false;
+    let alreadyInstalled = false;
+    function readPreference(storage, key) {
+        try { return window[storage]?.getItem(key) === 'dismissed'; }
+        catch { return false; } // Storage may be disabled even on an otherwise installable browser.
+    }
+    function dismissed(id) {
+        return hiddenForVisit || readPreference('localStorage', preferenceKey) ||
+            readPreference('sessionStorage', preferenceKey) || readPreference('sessionStorage', id);
+    }
+    function dismiss() {
+        hiddenForVisit = true;
+        for (const storage of ['localStorage', 'sessionStorage']) {
+            try { if (window[storage]) { window[storage].setItem(preferenceKey, 'dismissed'); return; } }
+            catch { /* Fall back to session storage, or memory for this visit. */ }
+        }
+    }
+    function removeOffers() {
+        document.getElementById('pwa-install')?.remove();
+        document.getElementById('pwa-ios')?.remove();
+    }
+    function offerInstall() {
+        const localPath = location.pathname.slice(appBase.pathname.replace(/\/$/, '').length);
+        if (/^\/account(?:\/|$)/i.test(localPath) || alreadyInstalled || navigator.standalone ||
+            window.matchMedia?.('(display-mode: standalone)').matches) {
+            removeOffers();
+            return;
+        }
+        if (deferredPrompt && !dismissed('pwa-install')) {
+            document.getElementById('pwa-ios')?.remove();
+            banner('pwa-install', 'برای دسترسی سریع‌تر برنامه را نصب کنید.', 'نصب', async () => {
+                const prompt = deferredPrompt;
+                if (!prompt) return false;
+                deferredPrompt = null;
+                await prompt.prompt(); // Must run within the user's own click.
+                await prompt.userChoice;
+            });
+        } else if (!deferredPrompt && /iPad|iPhone|iPod/.test(navigator.userAgent) && !dismissed('pwa-ios')) {
+            banner('pwa-ios', 'برای نصب در Safari از Share و سپس Add to Home Screen استفاده کنید.', 'متوجه شدم', dismiss);
+        } else {
+            removeOffers();
+        }
+    }
+    window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); deferredPrompt = event; offerInstall(); });
+    window.addEventListener('appinstalled', () => { alreadyInstalled = true; deferredPrompt = null; removeOffers(); });
+    window.addEventListener('load', offerInstall);
+    window.addEventListener('pageshow', offerInstall);
+    window.navigation?.addEventListener('navigatesuccess', offerInstall);
+    window.addEventListener('storage', event => {
+        if (event.key === preferenceKey && event.newValue === 'dismissed') removeOffers();
     });
 })();
