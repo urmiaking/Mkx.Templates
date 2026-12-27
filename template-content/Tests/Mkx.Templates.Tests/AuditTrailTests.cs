@@ -7,6 +7,7 @@ using Mkx.Templates.Infrastructure;
 using Mkx.Templates.Infrastructure.Auditing;
 using Mkx.Templates.Sdk.Server.Domain.Identity;
 using Mkx.Templates.Sdk.Server.Shared.Data;
+using Mkx.Templates.Shared.Abstractions;
 using Mkx.Templates.Shared.Authorization;
 using Mkx.Templates.Shared.DTOs.Auditing;
 using Mkx.Templates.Shared.Routes;
@@ -170,6 +171,153 @@ public sealed class AuditTrailTests
         Assert.Equal(2, result.Actions.Count);
         Assert.Contains(new AuditActionCount("Event", 2), result.Actions);
         Assert.Contains(new AuditActionCount("Create", 1), result.Actions);
+    }
+
+    [Fact]
+    public async Task LegacyActorLookupHandlesLowerUpperAndMixedCaseIdsUnderCaseSensitiveCollation()
+    {
+        using var host = new TestHost();
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var service = scope.ServiceProvider.GetRequiredService<IAuditTrailService>();
+        var user = new AppUser("Mixed Case Actor", "mixed-actor");
+        db.Users.Add(user);
+
+        var lowerId = user.Id.ToString("D").ToLowerInvariant();
+        var upperId = user.Id.ToString("D").ToUpperInvariant();
+        var mixedId = new string(lowerId.Select((c, i) => i % 2 == 0 ? char.ToUpperInvariant(c) : c).ToArray());
+        var now = DateTime.UtcNow;
+
+        db.AuditLogs.AddRange(
+            new AuditLog { ActorId = lowerId, ActorName = "mixed-actor", EntityName = "CaseEntityLower", Action = "Create", OccurredUtc = now.AddSeconds(-3) },
+            new AuditLog { ActorId = upperId, ActorName = "mixed-actor", EntityName = "CaseEntityUpper", Action = "Update", OccurredUtc = now.AddSeconds(-2) },
+            new AuditLog { ActorId = mixedId, ActorName = "mixed-actor", EntityName = "CaseEntityMixed", Action = "Delete", OccurredUtc = now.AddSeconds(-1) });
+        await db.SaveChangesAsync(Token);
+
+        var list = await service.GetAllAsync(new(Search: "Mixed Case Actor", Take: 10), Token);
+        Assert.Equal(3, list.Total);
+        Assert.Equal(["CaseEntityMixed", "CaseEntityUpper", "CaseEntityLower"], list.Data.Select(x => x.EntityName));
+        Assert.All(list.Data, row => Assert.Equal("Mixed Case Actor", row.ActorFullName));
+
+        var window = await service.GetWindowAsync(new(Search: "Mixed Case Actor", Take: 10), Token);
+        Assert.Equal(3, window.Entries.Count);
+        Assert.Equal(3, window.Actions.Sum(x => x.Count));
+        Assert.All(window.Entries, row => Assert.Equal("Mixed Case Actor", row.ActorFullName));
+    }
+
+    [Fact]
+    public async Task PageActorResolutionHandlesDeletedRenamedInvalidSystemNullAndDuplicateActors()
+    {
+        using var host = new TestHost();
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var service = scope.ServiceProvider.GetRequiredService<IAuditTrailService>();
+
+        var activeUser = new AppUser("Initial Active Name", "active-user");
+        var deletedUserId = Guid.CreateVersion7();
+        db.Users.Add(activeUser);
+        await db.SaveChangesAsync(Token);
+
+        // Rename user after creation; snapshot must preserve historical name while legacy rows resolve live name
+        activeUser.SetName("Renamed Active Name");
+        await db.SaveChangesAsync(Token);
+
+        var now = DateTime.UtcNow.AddMinutes(1);
+        var activeLower = activeUser.Id.ToString("D").ToLowerInvariant();
+        var activeUpper = activeUser.Id.ToString("D").ToUpperInvariant();
+        var deletedStr = deletedUserId.ToString("D");
+
+        db.AuditLogs.AddRange(
+            new AuditLog { ActorId = activeLower, ActorName = "active-user", EntityName = "DupLegacy1", Action = "Update", OccurredUtc = now.AddSeconds(-7) },
+            new AuditLog { ActorId = activeUpper, ActorName = "active-user", EntityName = "DupLegacy2", Action = "Update", OccurredUtc = now.AddSeconds(-6) },
+            new AuditLog { ActorId = activeLower, ActorName = "old-handle", ActorFullName = "Authoritative Snapshot", EntityName = "SnapshotRenamed", Action = "Update", OccurredUtc = now.AddSeconds(-5) },
+            new AuditLog { ActorId = deletedStr, ActorName = "gone-user", EntityName = "DeletedLegacy", Action = "Update", OccurredUtc = now.AddSeconds(-4) },
+            new AuditLog { ActorId = deletedStr, ActorName = "gone-user", ActorFullName = "Deleted Historical Name", EntityName = "DeletedSnapshot", Action = "Update", OccurredUtc = now.AddSeconds(-3) },
+            new AuditLog { ActorId = "not-a-valid-guid", ActorName = "bad-id-actor", EntityName = "InvalidActorId", Action = "Update", OccurredUtc = now.AddSeconds(-2) },
+            new AuditLog { ActorId = null, ActorName = null, Source = "System", EntityName = "SystemEvent", Action = "Create", OccurredUtc = now.AddSeconds(-1) });
+        await db.SaveChangesAsync(Token);
+
+        var page = await service.GetAllAsync(new(FromUtc: now.AddSeconds(-10), Take: 20), Token);
+        var byEntity = page.Data.ToDictionary(x => x.EntityName);
+
+        Assert.Equal("Renamed Active Name", byEntity["DupLegacy1"].ActorFullName);
+        Assert.Equal("Renamed Active Name", byEntity["DupLegacy2"].ActorFullName);
+        Assert.Equal("Authoritative Snapshot", byEntity["SnapshotRenamed"].ActorFullName);
+        Assert.Null(byEntity["DeletedLegacy"].ActorFullName);
+        Assert.Equal("Deleted Historical Name", byEntity["DeletedSnapshot"].ActorFullName);
+        Assert.Null(byEntity["InvalidActorId"].ActorFullName);
+        Assert.Null(byEntity["SystemEvent"].ActorFullName);
+
+        // Searching by renamed live name must match legacy rows (DupLegacy1, DupLegacy2) and NOT the historical snapshot row
+        var renamedSearch = await service.GetAllAsync(new(FromUtc: now.AddSeconds(-10), Search: "Renamed Active Name", Take: 20), Token);
+        Assert.Equal(["DupLegacy2", "DupLegacy1"], renamedSearch.Data.Select(x => x.EntityName));
+
+        // Searching by historical snapshot name must match the snapshot row even after user rename
+        var snapshotSearch = await service.GetAllAsync(new(FromUtc: now.AddSeconds(-10), Search: "Authoritative Snapshot", Take: 20), Token);
+        Assert.Equal("Authoritative Snapshot", Assert.Single(snapshotSearch.Data).ActorFullName);
+
+        // Searching a term that matches no users omits the user-ID branch and still matches non-user columns
+        var noUserSearch = await service.GetAllAsync(new(FromUtc: now.AddSeconds(-10), Search: "InvalidActorId", Take: 20), Token);
+        Assert.Equal("InvalidActorId", Assert.Single(noUserSearch.Data).EntityName);
+    }
+
+    [Fact]
+    public async Task BroadUserSearchPreservesCountsSortingAndPaginationParity()
+    {
+        using var host = new TestHost();
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var service = scope.ServiceProvider.GetRequiredService<IAuditTrailService>();
+
+        // Exceed ParameterizedContainsThreshold (1500) to exercise the EF.Parameter (OPENJSON/json_each) branch
+        const int matchingUserCount = 1505;
+        var users = new List<AppUser>(matchingUserCount);
+        for (var i = 0; i < matchingUserCount; i++)
+            users.Add(new AppUser($"BroadBatch User {i}", $"broad-user-{i}"));
+        db.Users.AddRange(users);
+
+        var baseTime = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+        var logs = new List<AuditLog>
+        {
+            new() { ActorId = users[0].Id.ToString("D").ToLowerInvariant(), EntityName = "BroadLog0", Action = "Create", OccurredUtc = baseTime.AddSeconds(1) },
+            new() { ActorId = users[750].Id.ToString("D").ToUpperInvariant(), EntityName = "BroadLog750", Action = "Update", OccurredUtc = baseTime.AddSeconds(2) },
+            new() { ActorId = users[1504].Id.ToString("D"), EntityName = "BroadLog1504", Action = "Approved", OccurredUtc = baseTime.AddSeconds(3) },
+            new() { ActorId = users[10].Id.ToString("D"), ActorFullName = "Different Snapshot", EntityName = "ExcludedSnapshot", Action = "Delete", OccurredUtc = baseTime.AddSeconds(4) },
+            new() { ActorId = null, EntityName = "BroadBatch Entity Match", Action = "Delete", OccurredUtc = baseTime.AddSeconds(5) }
+        };
+        db.AuditLogs.AddRange(logs);
+        await db.SaveChangesAsync(Token);
+
+        // Expected matches (newest first): BroadBatch Entity Match (Delete), BroadLog1504 (Approved/Event), BroadLog750 (Update), BroadLog0 (Create)
+        var all = await service.GetAllAsync(new(Search: "BroadBatch", FromUtc: baseTime, Skip: 0, Take: 10), Token);
+        Assert.Equal(4, all.Total);
+        Assert.Equal(["BroadBatch Entity Match", "BroadLog1504", "BroadLog750", "BroadLog0"], all.Data.Select(x => x.EntityName));
+        Assert.Equal("BroadBatch User 1504", all.Data[1].ActorFullName);
+        Assert.Equal("BroadBatch User 750", all.Data[2].ActorFullName);
+        Assert.Equal("BroadBatch User 0", all.Data[3].ActorFullName);
+
+        // Verify pagination slice & action counts parity on GetWindowAsync
+        var window = await service.GetWindowAsync(new(Search: "BroadBatch", FromUtc: baseTime, Skip: 1, Take: 2), Token);
+        Assert.Equal(["BroadLog1504", "BroadLog750"], window.Entries.Select(x => x.EntityName));
+        Assert.Equal(4, window.Actions.Sum(x => x.Count));
+        Assert.Contains(new AuditActionCount("Create", 1), window.Actions);
+        Assert.Contains(new AuditActionCount("Update", 1), window.Actions);
+        Assert.Contains(new AuditActionCount("Delete", 1), window.Actions);
+        Assert.Contains(new AuditActionCount("Event", 1), window.Actions);
+    }
+
+    [Fact]
+    public async Task ServiceMethodsPropagateCancellationToken()
+    {
+        using var host = new TestHost();
+        using var scope = host.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IAuditTrailService>();
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.GetAllAsync(new(Search: "anything"), cts.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.GetWindowAsync(new(Search: "anything"), cts.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.GetAsync(Guid.NewGuid(), cts.Token));
     }
 
     private sealed class RecordingNotifier : IAuditChangeNotifier
