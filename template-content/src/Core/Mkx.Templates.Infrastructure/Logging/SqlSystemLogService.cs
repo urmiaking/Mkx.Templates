@@ -10,12 +10,6 @@ namespace Mkx.Templates.Infrastructure.Logging;
 [ScopedService]
 public sealed class SqlSystemLogService(IConfiguration configuration) : ISystemLogService
 {
-    private const string Source = """TRY_CONVERT(xml, [Properties]).value('(/properties/property[@key="SourceContext"]/text())[1]', 'nvarchar(512)')""";
-    private const string Filter = $"""
-        (@from IS NULL OR [TimeStamp] >= @from)
-        AND (@search IS NULL OR [Id] = @searchId OR CHARINDEX(@search, [Message]) > 0
-            OR CHARINDEX(@search, [Exception]) > 0 OR CHARINDEX(@search, {Source}) > 0)
-        """;
     private bool Enabled => configuration.GetValue<bool>("Logging:UseSqlStore");
 
     public async Task<SystemLogPage> GetAllAsync(SystemLogFilter filter, CancellationToken cancellationToken)
@@ -23,26 +17,12 @@ public sealed class SqlSystemLogService(IConfiguration configuration) : ISystemL
         cancellationToken.ThrowIfCancellationRequested();
         if (!Enabled) return new(false, [], []);
 
+        var query = SqlSystemLogQueryBuilder.BuildGetAll(filter);
         await using var connection = OpenConnection();
         await using var command = connection.CreateCommand();
-        command.CommandText = $"""
-            SELECT [Level], COUNT(*) FROM [dbo].[Logs] WHERE {Filter} GROUP BY [Level];
-            SELECT [Id], [TimeStamp], [Level], LEFT([Message], 700), {Source}
-            FROM [dbo].[Logs]
-            WHERE {Filter} AND (@level IS NULL OR [Level] = @level)
-            ORDER BY [TimeStamp] DESC, [Id] DESC
-            OFFSET @skip ROWS FETCH NEXT @take ROWS ONLY;
-            """;
-        var search = string.IsNullOrWhiteSpace(filter.Search) ? null : filter.Search.Trim();
-        // The default Serilog datetime column preserves the server's wall-clock time.
-        command.Parameters.Add("@from", SqlDbType.DateTime).Value =
-            filter.Hours == 0 ? DBNull.Value : DateTime.Now.AddHours(-filter.Hours);
-        command.Parameters.Add("@search", SqlDbType.NVarChar, 200).Value = (object?)search ?? DBNull.Value;
-        command.Parameters.Add("@searchId", SqlDbType.Int).Value = int.TryParse(search, out var id) ? id : DBNull.Value;
-        command.Parameters.Add("@level", SqlDbType.NVarChar, 16).Value =
-            string.IsNullOrEmpty(filter.Level) ? DBNull.Value : filter.Level;
-        command.Parameters.Add("@skip", SqlDbType.Int).Value = filter.Skip;
-        command.Parameters.Add("@take", SqlDbType.Int).Value = filter.Take;
+        command.CommandText = query.Sql;
+        foreach (var parameter in query.Parameters)
+            command.Parameters.Add(parameter);
 
         try
         {
@@ -77,14 +57,12 @@ public sealed class SqlSystemLogService(IConfiguration configuration) : ISystemL
         cancellationToken.ThrowIfCancellationRequested();
         if (!Enabled) return null;
 
+        var query = SqlSystemLogQueryBuilder.BuildGetById(id);
         await using var connection = OpenConnection();
         await using var command = connection.CreateCommand();
-        command.CommandText = $"""
-            SELECT [Id], [TimeStamp], [Level], [Message], {Source},
-                [MessageTemplate], [Exception], CONVERT(nvarchar(max), [Properties])
-            FROM [dbo].[Logs] WHERE [Id] = @id;
-            """;
-        command.Parameters.Add("@id", SqlDbType.Int).Value = id;
+        command.CommandText = query.Sql;
+        foreach (var parameter in query.Parameters)
+            command.Parameters.Add(parameter);
 
         try
         {
@@ -112,8 +90,11 @@ public sealed class SqlSystemLogService(IConfiguration configuration) : ISystemL
         reader.IsDBNull(1) ? null : reader.GetDateTime(1),
         ReadText(reader, 2),
         ReadText(reader, 3) ?? "",
-        ReadText(reader, 4));
+        NullIfEmpty(ReadText(reader, 4)));
 
     private static string? ReadText(SqlDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+
+    private static string? NullIfEmpty(string? value) =>
+        string.IsNullOrEmpty(value) ? null : value;
 }

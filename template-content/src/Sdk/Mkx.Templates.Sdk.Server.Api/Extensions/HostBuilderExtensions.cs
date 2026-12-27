@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Mkx.Templates.Sdk.Server.Api.Logging;
@@ -13,7 +13,12 @@ public static class HostBuilderExtensions
         public void ConfigureSerilog()
         {
             var sqlSink = new DeferredSqlLogSink();
-            hostBuilder.ConfigureServices(services => services.AddSingleton(sqlSink));
+            hostBuilder.ConfigureServices((context, services) =>
+            {
+                services.AddSingleton(sqlSink);
+                if (context.Configuration.GetValue<bool>("Logging:UseSqlStore"))
+                    services.AddHostedService<SqlLogSourceContextBackfillService>();
+            });
             hostBuilder.UseSerilog((context, configuration) =>
             {
                 configuration
