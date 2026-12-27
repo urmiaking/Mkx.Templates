@@ -66,7 +66,15 @@ public partial class Login
         if (!string.IsNullOrEmpty(Input.Passkey?.CredentialJson))
         {
             Logger.LogInformation("Performing passkey sign-in...");
-            var passkeySignInResult = await SignInManager.PasskeySignInAsync(Input.Passkey.CredentialJson);
+            SignInResult passkeySignInResult;
+            try
+            {
+                passkeySignInResult = await SignInManager.PasskeySignInAsync(Input.Passkey.CredentialJson);
+            }
+            catch (InvalidOperationException)
+            {
+                passkeySignInResult = SignInResult.Failed;
+            }
 
             if (passkeySignInResult.Succeeded)
             {

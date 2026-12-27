@@ -117,11 +117,12 @@ public class UserAccountsController(IUserAccountService service) : ApiController
     }
 
     [AllowAnonymous]
-    [IgnoreAntiforgeryToken]
-    [HttpGet(ApiRoutes.UserAccounts.GetPasskeyRequestOptions)]
-    public async Task<IActionResult> GetPasskeyRequestOptionsAsync([FromQuery] string? username, CancellationToken cancellationToken = default)
+    [HttpPost(ApiRoutes.UserAccounts.GetPasskeyRequestOptions)]
+    public async Task<IActionResult> GetPasskeyRequestOptionsAsync(CancellationToken cancellationToken = default)
     {
-        var result = await service.GetPasskeyRequestOptionsAsync(username, cancellationToken);
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers.Pragma = "no-cache";
+        var result = await service.GetPasskeyRequestOptionsAsync(cancellationToken);
         return Ok(result);
     }
 

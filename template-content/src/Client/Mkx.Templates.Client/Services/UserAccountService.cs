@@ -156,9 +156,9 @@ public class UserAccountService(HttpClient client, JsonSerializerOptions jsonOpt
         return result ?? throw new UnexpectedHttpResponseException();
     }
 
-    public async Task<string> GetPasskeyRequestOptionsAsync(string? userName, CancellationToken cancellationToken = default)
+    public async Task<string> GetPasskeyRequestOptionsAsync(CancellationToken cancellationToken = default)
     {
-        using var response = await client.GetAsync(ApiUrls.UserAccounts.GetPasskeyRequestOptions(userName), cancellationToken);
+        using var response = await client.PostAsync(ApiUrls.UserAccounts.GetPasskeyRequestOptions(), content: null, cancellationToken);
 
         if (!response.IsSuccessStatusCode)
             throw await HttpRequestFailedException.GetExceptionAsync(response, cancellationToken);

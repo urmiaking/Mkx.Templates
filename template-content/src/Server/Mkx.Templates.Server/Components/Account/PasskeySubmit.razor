@@ -35,7 +35,7 @@
 
     protected override void OnInitialized()
     {
-        _tokens = Services.GetService<IAntiforgery>()?.GetTokens(HttpContext);
+        _tokens = Services.GetService<IAntiforgery>()?.GetAndStoreTokens(HttpContext);
     }
 }
 <script>
@@ -58,15 +58,11 @@
         return response;
     }
 
-    async function requestCredential(username, mediation, headers, signal) {
-        // If mediation is conditional, we usually need the username.
-        // If it's the auto-popup (mediation undefined), we often send an empty username to trigger "Discoverable Credential" flow.
-        const url = mediation === 'conditional'
-            ? `/api/user-accounts/passkeys/request-options?username=${username || ''}`
-            : `/api/user-accounts/passkeys/request-options`; // Requesting Discoverable Credential
+    async function requestCredential(mediation, headers, signal) {
+        const url = '/api/user-accounts/passkeys/request-options';
 
         const optionsResponse = await fetchWithErrorHandling(url, {
-            method: 'GET',
+            method: 'POST',
             headers,
             signal,
         });
@@ -100,6 +96,7 @@
 
             // If Auto is requested AND we know this device, try to pop up immediately
             if (this.attrs.auto && isKnownDevice) {
+                this.setAttribute('data-auto-triggered', 'true');
                 // Pass false to disable 'conditional' (autofill) and force the modal
                 this.obtainAndSubmitCredential(false);
             } else {
@@ -117,13 +114,13 @@
                 throw new Error('Some passkey features are missing. Please update your browser.');
             }
 
-            const headers = {
-                [this.attrs.requestTokenName]: this.attrs.requestTokenValue,
-            };
+            const headers = {};
+            if (this.attrs.requestTokenName && this.attrs.requestTokenValue) {
+                headers[this.attrs.requestTokenName] = this.attrs.requestTokenValue;
+            }
 
-            const username = new FormData(this.internals.form).get(this.attrs.username);
             const mediation = useConditionalMediation ? 'conditional' : undefined;
-            return await requestCredential(username, mediation, headers, signal);
+            return await requestCredential(mediation, headers, signal);
         }
 
         async obtainAndSubmitCredential(useConditionalMediation = false) {
