@@ -20,7 +20,7 @@ All SQL consumers (EF, optional SQL logs/UI and Rebus) use the project-named con
 
 No CORS is needed for this same-origin template. If adding a separate frontend, define explicit origins, cookie/CSRF strategy and tests rather than permissive wildcard credentialed CORS. Use TLS at the edge and configure proxy trust before relying on client IP rate limiting. The host adds nosniff, referrer and permissions headers, HSTS outside Development and no-store on API responses. A strict CSP is product/deployment specific because Blazor/WebAssembly and import maps have script/style requirements.
 
-Auth/verification mutations are limited to 20 per minute per client IP; other mutations to 100. Safe reads are unthrottled. Rejections return 429 and Retry-After. These in-process limits and SMS cooldowns are single-instance defaults; multiple replicas require a shared limiter/cooldown mechanism. Never log request bodies, passwords, OTPs, passkey challenges or provider API keys.
+Auth/verification mutations (including `POST /api/user-accounts/passkeys/request-options`) are limited to 20 per minute per client IP; other mutations to 100. Safe reads are unthrottled. Rejections return 429 and Retry-After. These in-process limits and SMS cooldowns are single-instance defaults; multiple replicas require a shared limiter/cooldown mechanism. Never log request bodies, passwords, OTPs, passkey challenges or provider API keys.
 
 `/health/live` does not query storage; `/health/ready` checks SQL connectivity and pending migrations. Keep readiness available to your orchestrator; do not expose sensitive diagnostic payloads. Apply reviewed SQL scripts/bundles with deployment permissions before replicas start. Runtime credentials should not have schema-altering permissions.
 

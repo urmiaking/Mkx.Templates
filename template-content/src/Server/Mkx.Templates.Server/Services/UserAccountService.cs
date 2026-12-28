@@ -266,11 +266,9 @@ internal sealed class UserAccountService(
         return optionsJson;
     }
 
-    public async Task<string> GetPasskeyRequestOptionsAsync(string? userName, CancellationToken cancellationToken = default)
+    public async Task<string> GetPasskeyRequestOptionsAsync(CancellationToken cancellationToken = default)
     {
-        var user = string.IsNullOrEmpty(userName) ? null : await userManager.FindByNameAsync(userName);
-
-        var optionsJson = await signInManager.MakePasskeyRequestOptionsAsync(user);
+        var optionsJson = await signInManager.MakePasskeyRequestOptionsAsync(null);
 
         return optionsJson;
     }

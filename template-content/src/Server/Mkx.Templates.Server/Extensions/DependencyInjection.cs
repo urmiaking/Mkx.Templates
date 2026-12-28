@@ -113,6 +113,11 @@ public static class DependencyInjection
                 options.User.RequireUniqueEmail = false;
             });
 
+            services.Configure<IdentityPasskeyOptions>(options =>
+            {
+                options.ResidentKeyRequirement = "required";
+            });
+
             services.ConfigureOptions<ConfigureSecurityStampOptions>();
 
             return services;

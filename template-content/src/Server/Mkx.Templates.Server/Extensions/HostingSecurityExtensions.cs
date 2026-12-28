@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Mkx.Templates.Application.Abstractions;
 using Mkx.Templates.Application.Services;
 using Mkx.Templates.Server.Services;
+using Mkx.Templates.Shared.Routes;
 
 namespace Mkx.Templates.Server.Extensions;
 
@@ -25,7 +26,9 @@ public static class HostingSecurityExtensions
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
             {
-                var auth = context.Request.Path.StartsWithSegments("/Account") || context.Request.Path.StartsWithSegments("/api/Account")
+                var auth = context.Request.Path.StartsWithSegments("/Account")
+                    || context.Request.Path.StartsWithSegments("/api/Account")
+                    || context.Request.Path.StartsWithSegments(ApiUrls.UserAccounts.GetPasskeyRequestOptions())
                     || context.Request.Path.Value?.Contains("verification", StringComparison.OrdinalIgnoreCase) == true;
                 var safe = HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method);
                 if (safe) return RateLimitPartition.GetNoLimiter("read");

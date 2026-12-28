@@ -40,7 +40,7 @@ public interface IUserAccountService
 
     Task<List<GetPasskeyResponse>> GetPasskeysAsync(CancellationToken cancellationToken = default);
     Task<string> GetPasskeyCreationOptionsAsync(CancellationToken cancellationToken = default);
-    Task<string> GetPasskeyRequestOptionsAsync(string? userName, CancellationToken cancellationToken = default);
+    Task<string> GetPasskeyRequestOptionsAsync(CancellationToken cancellationToken = default);
     Task AddPasskeyAsync(CreatePasskeyRequest request, CancellationToken cancellationToken = default);
     Task RemovePasskeyAsync(string credentialId, CancellationToken cancellationToken = default);
 

@@ -101,8 +101,8 @@ public static class ApiUrls
         public static string GetPasskeyCreationOptions() =>
             BuildUrl(ApiRoutes.UserAccounts.Base, ApiRoutes.UserAccounts.GetPasskeyCreationOptions);
 
-        public static string GetPasskeyRequestOptions(string? username) =>
-            BuildUrl(ApiRoutes.UserAccounts.Base, ApiRoutes.UserAccounts.GetPasskeyRequestOptions).AppendQueryString(new { username });
+        public static string GetPasskeyRequestOptions() =>
+            BuildUrl(ApiRoutes.UserAccounts.Base, ApiRoutes.UserAccounts.GetPasskeyRequestOptions);
 
         public static string AddPasskey() =>
             BuildUrl(ApiRoutes.UserAccounts.Base, ApiRoutes.UserAccounts.AddPasskey);
