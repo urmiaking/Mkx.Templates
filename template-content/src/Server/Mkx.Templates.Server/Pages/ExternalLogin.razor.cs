@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Identity;
+using Mkx.Templates.Application.Services.Abstractions;
 using Mkx.Templates.Sdk.Server.Domain.Identity;
 using Mkx.Templates.Server.Services;
 using Mkx.Templates.Shared.Routes;
@@ -29,6 +30,7 @@ public partial class ExternalLogin
     [Inject] private SignInManager<AppUser> SignInManager { get; set; } = default!;
     [Inject] private UserManager<AppUser> UserManager { get; set; } = default!;
     [Inject] private RoleManager<AppRole> RoleManager { get; set; } = default!;
+    [Inject] private IAccountService AccountService { get; set; } = default!;
     [Inject] private IdentityRedirectManager RedirectManager { get; set; } = default!;
     [Inject] private ILogger<ExternalLogin> Logger { get; set; } = default!;
 
@@ -67,9 +69,19 @@ public partial class ExternalLogin
         {
             RedirectManager.RedirectTo(ReturnUrl);
         }
+        else if (signinResult.RequiresTwoFactor)
+        {
+            RedirectManager.RedirectTo(
+                "Account/LoginWith2fa",
+                new() { ["returnUrl"] = ReturnUrl, ["rememberMe"] = false });
+        }
         else if (signinResult.IsLockedOut)
         {
             RedirectManager.RedirectTo(ClientRoutes.Accounts.Lockout);
+        }
+        else if (signinResult.IsNotAllowed)
+        {
+            _message = "خطا: ورود به این حساب کاربری مجاز نیست";
         }
         else
         {
@@ -82,9 +94,19 @@ public partial class ExternalLogin
                 {
                     RedirectManager.RedirectTo(ReturnUrl);
                 }
+                else if (signinResult.RequiresTwoFactor)
+                {
+                    RedirectManager.RedirectTo(
+                        "Account/LoginWith2fa",
+                        new() { ["returnUrl"] = ReturnUrl, ["rememberMe"] = false });
+                }
                 else if (signinResult.IsLockedOut)
                 {
                     RedirectManager.RedirectTo(ClientRoutes.Accounts.Lockout);
+                }
+                else if (signinResult.IsNotAllowed)
+                {
+                    _message = "خطا: ورود به این حساب کاربری مجاز نیست";
                 }
             }
         }
@@ -92,72 +114,106 @@ public partial class ExternalLogin
 
     private async Task<IdentityResult> CreateAccountAsync(ExternalLoginInfo externalLoginInfo)
     {
-        IdentityResult? result;
         var principal = externalLoginInfo.Principal;
+
+        var verifiedPhoneNumber = GetVerifiedClaim(
+            principal,
+            JwtRegisteredClaimNames.PhoneNumber,
+            JwtRegisteredClaimNames.PhoneNumberVerified);
+        var verifiedEmail = GetVerifiedClaim(
+            principal,
+            JwtRegisteredClaimNames.Email,
+            JwtRegisteredClaimNames.EmailVerified);
 
         var username = GetUsername(principal);
 
         if (string.IsNullOrEmpty(username))
         {
             Logger.LogError(
-                "{LoginProvider} provider did not provide a valid information for username.",
+                "{LoginProvider} provider did not provide a valid verified identifier for username.",
                 externalLoginInfo.LoginProvider);
 
             _message = "خطا: ورود با مشکل مواجه شد لطفا دوباره امتحان کنید";
             return IdentityResult.Failed();
         }
 
-        var currentUser = await UserManager.FindByNameAsync(username);
-
-        if (currentUser is null)
+        var existingUser = await UserManager.FindByNameAsync(username);
+        if (existingUser is null && !string.IsNullOrEmpty(verifiedEmail))
         {
-            var givenName = principal.FindFirst(JwtRegisteredClaimNames.GivenName)?.Value;
-            var familyName = principal.FindFirst(JwtRegisteredClaimNames.FamilyName)?.Value;
-
-            if (string.IsNullOrEmpty(givenName) || string.IsNullOrEmpty(familyName))
-            {
-                Logger.LogError(
-                    "{LoginProvider} provider did not provide valid givenName and familyName claims.",
-                    externalLoginInfo.LoginProvider);
-
-                _message = "خطا: ورود با مشکل مواجه شد لطفا دوباره امتحان کنید";
-                return IdentityResult.Failed();
-            }
-
-            currentUser = new AppUser($"{givenName} {familyName}", username);
-
-            result = await UserManager.CreateAsync(currentUser);
-
-            if (!result.Succeeded)
-            {
-                _message = $"خطا: {string.Join(",", result.Errors.Select(error => error.Description))}";
-                return result;
-            }
+            existingUser = await UserManager.FindByEmailAsync(verifiedEmail);
+        }
+        if (existingUser is null && !string.IsNullOrEmpty(verifiedPhoneNumber))
+        {
+            existingUser = await AccountService.FindUserByPhoneNumberAsync(verifiedPhoneNumber);
         }
 
-        result = await UserManager.AddLoginAsync(currentUser, externalLoginInfo);
+        if (existingUser is not null)
+        {
+            Logger.LogWarning(
+                "Blocked automatic external account linking for {LoginProvider} because a local account already exists.",
+                externalLoginInfo.LoginProvider);
 
-        return result;
+            _message = "خطا: حسابی با این مشخصات از قبل وجود دارد. لطفاً ابتدا با حساب داخلی وارد شوید و سپس از بخش حساب‌های متصل، این سرویس را به حساب خود متصل کنید.";
+            return IdentityResult.Failed();
+        }
+
+        var givenName = principal.FindFirst(JwtRegisteredClaimNames.GivenName)?.Value;
+        var familyName = principal.FindFirst(JwtRegisteredClaimNames.FamilyName)?.Value;
+
+        if (string.IsNullOrEmpty(givenName) || string.IsNullOrEmpty(familyName))
+        {
+            Logger.LogError(
+                "{LoginProvider} provider did not provide valid givenName and familyName claims.",
+                externalLoginInfo.LoginProvider);
+
+            _message = "خطا: ورود با مشکل مواجه شد لطفا دوباره امتحان کنید";
+            return IdentityResult.Failed();
+        }
+
+        var newUser = new AppUser($"{givenName} {familyName}", username);
+
+        var createResult = await UserManager.CreateAsync(newUser);
+        if (!createResult.Succeeded)
+        {
+            _message = $"خطا: {string.Join(",", createResult.Errors.Select(error => error.Description))}";
+            return createResult;
+        }
+
+        var addLoginResult = await UserManager.AddLoginAsync(newUser, externalLoginInfo);
+        if (!addLoginResult.Succeeded)
+        {
+            _message = $"خطا: {string.Join(",", addLoginResult.Errors.Select(error => error.Description))}";
+        }
+
+        return addLoginResult;
     }
 
     private static string? GetUsername(ClaimsPrincipal principal)
     {
-        var preferredUsername = principal.FindFirst(JwtRegisteredClaimNames.PreferredUsername)?.Value;
-        if (!string.IsNullOrEmpty(preferredUsername))
-            return preferredUsername;
-
-        var phoneNumber = principal.FindFirst(JwtRegisteredClaimNames.PhoneNumber)?.Value;
-        var phoneNumberVerified = principal.FindFirst(JwtRegisteredClaimNames.PhoneNumberVerified)?.Value;
-        if (!string.IsNullOrEmpty(phoneNumber) && bool.TryParse(phoneNumberVerified, out var phoneVerified) && phoneVerified)
+        var phoneNumber = GetVerifiedClaim(
+            principal,
+            JwtRegisteredClaimNames.PhoneNumber,
+            JwtRegisteredClaimNames.PhoneNumberVerified);
+        if (!string.IsNullOrEmpty(phoneNumber))
             return phoneNumber;
 
-        var emailAddress = principal.FindFirst(JwtRegisteredClaimNames.Email)?.Value;
-        var emailAddressVerified = principal.FindFirst(JwtRegisteredClaimNames.EmailVerified)?.Value;
-
-        if (!string.IsNullOrEmpty(emailAddress) && bool.TryParse(emailAddressVerified, out var emailVerified) && emailVerified)
+        var emailAddress = GetVerifiedClaim(
+            principal,
+            JwtRegisteredClaimNames.Email,
+            JwtRegisteredClaimNames.EmailVerified);
+        if (!string.IsNullOrEmpty(emailAddress))
             return emailAddress;
 
         return null;
+    }
+
+    private static string? GetVerifiedClaim(ClaimsPrincipal principal, string valueClaimType, string verifiedClaimType)
+    {
+        var value = principal.FindFirst(valueClaimType)?.Value;
+        var verifiedValue = principal.FindFirst(verifiedClaimType)?.Value;
+        return !string.IsNullOrEmpty(value) && bool.TryParse(verifiedValue, out var isVerified) && isVerified
+            ? value
+            : null;
     }
 
     private async Task<SignInResult> SigninAsync(ExternalLoginInfo externalLoginInfo)
@@ -165,6 +221,6 @@ public partial class ExternalLogin
         return await SignInManager.ExternalLoginSignInAsync(externalLoginInfo.LoginProvider,
                                                             externalLoginInfo.ProviderKey,
                                                             isPersistent: false,
-                                                            bypassTwoFactor: true);
+                                                            bypassTwoFactor: false);
     }
 }
