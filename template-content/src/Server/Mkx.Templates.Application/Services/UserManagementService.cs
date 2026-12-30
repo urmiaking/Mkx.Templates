@@ -13,6 +13,7 @@ using Mkx.Templates.Infrastructure;
 using Mkx.Templates.Sdk.Shared.Attributes;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using System.Linq.Expressions;
 
 namespace Mkx.Templates.Application.Services;
 
@@ -40,6 +41,20 @@ public class UserManagementService(
         }
     }
 
+    private static readonly Expression<Func<AppUser, UserDto>> ProjectToUserDto = u => new UserDto
+    {
+        Id = u.Id,
+        Name = u.Name,
+        UserName = u.UserName ?? string.Empty,
+        Email = u.Email,
+        PhoneNumber = u.PhoneNumber,
+        Roles = u.UserRoles
+            .Where(ur => !string.IsNullOrEmpty(ur.Role.Name))
+            .Select(ur => ur.Role.Name!)
+            .ToList(),
+        DirectClaimsCount = u.Claims.Count()
+    };
+
     private async Task<PagedList<UserDto>> GetUsersCoreAsync(RequestFilter filter, CancellationToken cancellationToken, UserBrowse? browse)
     {
         filter = filter.Normalize();
@@ -58,11 +73,12 @@ public class UserManagementService(
         if (browse?.HasDirectClaims is { } hasClaims)
             query = query.Where(u => u.Claims!.Any() == hasClaims);
         var total = await query.CountAsync(cancellationToken);
-        var users = await query.OrderBy(u => u.UserName).ThenBy(u => u.Id).Skip(filter.Skip!.Value).Take(filter.Take!.Value)
-            .Include(u => u.UserRoles!)
-                .ThenInclude(ur => ur.Role!)
-            .Include(u => u.Claims!)
-            .AsNoTracking()
+        var users = await query
+            .OrderBy(u => u.UserName)
+            .ThenBy(u => u.Id)
+            .Skip(filter.Skip!.Value)
+            .Take(filter.Take!.Value)
+            .Select(ProjectToUserDto)
             .ToListAsync(cancellationToken);
 
         return new PagedList<UserDto>
@@ -70,39 +86,17 @@ public class UserManagementService(
             Total = total,
             Skip = filter.Skip.Value,
             Take = filter.Take.Value,
-            Data = users.Select(u => new UserDto
-            {
-                Id = u.Id,
-                Name = u.Name,
-                UserName = u.UserName ?? string.Empty,
-                Email = u.Email,
-                PhoneNumber = u.PhoneNumber,
-                Roles = u.UserRoles?.Select(ur => ur.Role.Name).Where(r => !string.IsNullOrEmpty(r)).Cast<string>().ToList() ?? [],
-                DirectClaimsCount = u.Claims?.Count ?? 0
-            }).ToList()
+            Data = users
         };
     }
 
     public async Task<UserDto?> GetUserByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var u = await userManager.Users
-            .Include(u => u.UserRoles!)
-                .ThenInclude(ur => ur.Role!)
-            .Include(u => u.Claims!)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-
-        if (u == null) return null;
-
-        return new UserDto
-        {
-            Id = u.Id,
-            Name = u.Name,
-            UserName = u.UserName ?? string.Empty,
-            Email = u.Email,
-            PhoneNumber = u.PhoneNumber,
-            Roles = u.UserRoles?.Select(ur => ur.Role.Name).Where(r => !string.IsNullOrEmpty(r)).Cast<string>().ToList() ?? [],
-            DirectClaimsCount = u.Claims?.Count ?? 0
-        };
+        return await userManager.Users
+            .AsNoTracking()
+            .Where(x => x.Id == id)
+            .Select(ProjectToUserDto)
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
     public async Task<bool> CreateUserAsync(CreateUserDto dto, CancellationToken cancellationToken = default)
