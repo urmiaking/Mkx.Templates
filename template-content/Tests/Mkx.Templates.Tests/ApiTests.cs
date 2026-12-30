@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
@@ -10,6 +11,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,6 +24,7 @@ using Mkx.Templates.Sdk.Server.Domain.Identity;
 using Mkx.Templates.Infrastructure;
 using Mkx.Templates.Infrastructure.Auditing;
 using Mkx.Templates.Infrastructure.Extensions;
+using Mkx.Templates.Shared.Abstractions;
 using Mkx.Templates.Shared.Authorization;
 using Mkx.Templates.Shared.DTOs.Logging;
 #if (IncludeSample)
@@ -38,10 +41,14 @@ public sealed class TestHost : WebApplicationFactory<Program>
 {
     private readonly SqliteConnection connection = new("Data Source=:memory:");
     private readonly IAuditChangeNotifier? auditNotifier;
+    private readonly IInterceptor? dbInterceptor;
+    private readonly QuerySplittingBehavior? querySplittingBehavior;
     internal RecordingSmsSender Sms { get; } = new();
-    public TestHost(IAuditChangeNotifier? auditNotifier = null)
+    public TestHost(IAuditChangeNotifier? auditNotifier = null, IInterceptor? dbInterceptor = null, QuerySplittingBehavior? querySplittingBehavior = null)
     {
         this.auditNotifier = auditNotifier;
+        this.dbInterceptor = dbInterceptor;
+        this.querySplittingBehavior = querySplittingBehavior;
         connection.Open();
     }
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -59,7 +66,16 @@ public sealed class TestHost : WebApplicationFactory<Program>
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<AppDbContext>(); services.RemoveAll<DbContextOptions<AppDbContext>>(); services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
-            services.AddDbContext<AppDbContext>(options => options.UseSqlite(connection));
+            services.AddDbContext<AppDbContext>(options =>
+            {
+                options.UseSqlite(connection, sqlite =>
+                {
+                    if (querySplittingBehavior is { } behavior)
+                        sqlite.UseQuerySplittingBehavior(behavior);
+                });
+                if (dbInterceptor is not null)
+                    options.AddInterceptors(dbInterceptor);
+            });
             if (auditNotifier is not null) services.AddSingleton(auditNotifier);
             services.RemoveAll<IDataProtectionProvider>();
             services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
@@ -83,6 +99,36 @@ public sealed class TestHost : WebApplicationFactory<Program>
         return client;
     }
     protected override void Dispose(bool disposing) { base.Dispose(disposing); if (disposing) connection.Dispose(); }
+}
+internal sealed class RecordingDbCommandInterceptor : DbCommandInterceptor
+{
+    private readonly List<string> commands = [];
+    public IReadOnlyList<string> Commands => commands;
+    public void Clear() => commands.Clear();
+
+    public override InterceptionResult<DbDataReader> ReaderExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result)
+    {
+        commands.Add(command.CommandText);
+        return result;
+    }
+
+    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+    {
+        commands.Add(command.CommandText);
+        return ValueTask.FromResult(result);
+    }
+
+    public override InterceptionResult<object> ScalarExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<object> result)
+    {
+        commands.Add(command.CommandText);
+        return result;
+    }
+
+    public override ValueTask<InterceptionResult<object>> ScalarExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<object> result, CancellationToken cancellationToken = default)
+    {
+        commands.Add(command.CommandText);
+        return ValueTask.FromResult(result);
+    }
 }
 internal sealed class RecordingSmsSender : ISmsSender
 {
@@ -480,5 +526,124 @@ public class ApiTests
         using var invalid = await client.PostAsJsonAsync(ApiUrls.UserManagement.CreateUser(), new CreateUserDto { Name = "name", UserName = "invalid-role", Password = "safe-long-password", Roles = ["not-a-builtin-role"] }, Token);
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         var page = await client.GetFromJsonAsync<PagedList<UserDto>>(ApiUrls.UserManagement.GetUsers(new(Search: "invalid-role")), Token); Assert.Equal(0, page!.Total);
+    }
+
+    [Fact]
+    public async Task UserManagementReadEndpointsProjectExactFieldsRolesAndDirectClaimsCount()
+    {
+        using var host = new TestHost();
+        using var client = host.Client(AppPolicies.Users.View);
+        Guid richId, minimalId;
+        using (var scope = host.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+            var roles = scope.ServiceProvider.GetRequiredService<RoleManager<AppRole>>();
+            foreach (var name in new[] { "Users", "Administrators" })
+                if (!await roles.RoleExistsAsync(name)) Assert.True((await roles.CreateAsync(new AppRole(name))).Succeeded);
+
+            var rich = new AppUser("Rich User", "proj-rich", "rich@example.com", "09120001111");
+            var minimal = new AppUser("Minimal User", "proj-minimal");
+            Assert.True((await users.CreateAsync(rich)).Succeeded);
+            Assert.True((await users.CreateAsync(minimal)).Succeeded);
+            Assert.True((await users.AddToRolesAsync(rich, ["Users", "Administrators"])).Succeeded);
+            Assert.True((await users.AddClaimAsync(rich, new Claim(AppPolicies.Users.View, ""))).Succeeded);
+            Assert.True((await users.AddClaimAsync(rich, new Claim(AppPolicies.Users.Manage, ""))).Succeeded);
+            richId = rich.Id;
+            minimalId = minimal.Id;
+        }
+
+        var page = await client.GetFromJsonAsync<PagedList<UserDto>>(ApiUrls.UserManagement.GetUsers(new(Search: "proj-")), Token);
+        Assert.NotNull(page);
+        Assert.Equal(2, page.Total);
+        Assert.Equal(2, page.Data.Count);
+
+        var minimalFromList = Assert.Single(page.Data, u => u.Id == minimalId);
+        Assert.Equal("Minimal User", minimalFromList.Name);
+        Assert.Equal("proj-minimal", minimalFromList.UserName);
+        Assert.Null(minimalFromList.Email);
+        Assert.Null(minimalFromList.PhoneNumber);
+        Assert.Empty(minimalFromList.Roles);
+        Assert.Equal(0, minimalFromList.DirectClaimsCount);
+
+        var richFromList = Assert.Single(page.Data, u => u.Id == richId);
+        Assert.Equal("Rich User", richFromList.Name);
+        Assert.Equal("proj-rich", richFromList.UserName);
+        Assert.Equal("rich@example.com", richFromList.Email);
+        Assert.Equal("09120001111", richFromList.PhoneNumber);
+        Assert.Equal(["Administrators", "Users"], richFromList.Roles.Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal(2, richFromList.DirectClaimsCount);
+
+        var richById = await client.GetFromJsonAsync<UserDto>(ApiUrls.UserManagement.GetUserById(richId), Token);
+        Assert.NotNull(richById);
+        Assert.Equal(richFromList.Id, richById.Id);
+        Assert.Equal(richFromList.Name, richById.Name);
+        Assert.Equal(richFromList.UserName, richById.UserName);
+        Assert.Equal(richFromList.Email, richById.Email);
+        Assert.Equal(richFromList.PhoneNumber, richById.PhoneNumber);
+        Assert.Equal(["Administrators", "Users"], richById.Roles.Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal(2, richById.DirectClaimsCount);
+
+        var minimalById = await client.GetFromJsonAsync<UserDto>(ApiUrls.UserManagement.GetUserById(minimalId), Token);
+        Assert.NotNull(minimalById);
+        Assert.Empty(minimalById.Roles);
+        Assert.Equal(0, minimalById.DirectClaimsCount);
+
+        using var missing = await client.GetAsync(ApiUrls.UserManagement.GetUserById(Guid.NewGuid()), Token);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
+
+    [Fact]
+    public async Task UserManagementReadQueriesProjectOnServerWithoutTrackingOrSelectingClaimRows()
+    {
+        var recorder = new RecordingDbCommandInterceptor();
+        using var host = new TestHost(dbInterceptor: recorder, querySplittingBehavior: QuerySplittingBehavior.SplitQuery);
+        Guid targetId;
+        using (var seedScope = host.Services.CreateScope())
+        {
+            var users = seedScope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+            var roles = seedScope.ServiceProvider.GetRequiredService<RoleManager<AppRole>>();
+            if (!await roles.RoleExistsAsync("Users")) Assert.True((await roles.CreateAsync(new AppRole("Users"))).Succeeded);
+            var user = new AppUser("Projected User", "sql-proj-user", "sql@example.com", "09123334444");
+            Assert.True((await users.CreateAsync(user)).Succeeded);
+            Assert.True((await users.AddToRoleAsync(user, "Users")).Succeeded);
+            Assert.True((await users.AddClaimAsync(user, new Claim(AppPolicies.Users.View, ""))).Succeeded);
+            Assert.True((await users.AddClaimAsync(user, new Claim(AppPolicies.Users.Manage, ""))).Succeeded);
+            targetId = user.Id;
+        }
+
+        using var scope = host.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IUserManagementService>();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        recorder.Clear();
+        var page = await service.GetUsersAsync(new(Search: "sql-proj-"), Token);
+        Assert.Single(page.Data);
+        Assert.Equal(2, page.Data[0].DirectClaimsCount);
+        Assert.Empty(db.ChangeTracker.Entries());
+        Assert.Equal(3, recorder.Commands.Count);
+        Assert.All(recorder.Commands, sql =>
+        {
+            Assert.DoesNotContain("PasswordHash", sql, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("SecurityStamp", sql, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("ClaimValue", sql, StringComparison.OrdinalIgnoreCase);
+        });
+        Assert.Contains(recorder.Commands, sql => sql.Contains("COUNT(*)", StringComparison.OrdinalIgnoreCase) && sql.Contains("UserClaims", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(recorder.Commands, sql => sql.Contains("UserClaims", StringComparison.OrdinalIgnoreCase) && !sql.Contains("COUNT(*)", StringComparison.OrdinalIgnoreCase));
+
+        recorder.Clear();
+        var detail = await service.GetUserByIdAsync(targetId, Token);
+        Assert.NotNull(detail);
+        Assert.Equal(2, detail.DirectClaimsCount);
+        Assert.Equal(["Users"], detail.Roles);
+        Assert.Empty(db.ChangeTracker.Entries());
+        Assert.Equal(2, recorder.Commands.Count);
+        Assert.All(recorder.Commands, sql =>
+        {
+            Assert.DoesNotContain("PasswordHash", sql, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("SecurityStamp", sql, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("ClaimValue", sql, StringComparison.OrdinalIgnoreCase);
+        });
+        Assert.Contains(recorder.Commands, sql => sql.Contains("COUNT(*)", StringComparison.OrdinalIgnoreCase) && sql.Contains("UserClaims", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(recorder.Commands, sql => sql.Contains("UserClaims", StringComparison.OrdinalIgnoreCase) && !sql.Contains("COUNT(*)", StringComparison.OrdinalIgnoreCase));
     }
 }
