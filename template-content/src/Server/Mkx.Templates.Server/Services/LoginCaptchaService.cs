@@ -56,26 +56,24 @@ public sealed class LoginCaptchaService : IDisposable
 
     public CaptchaChallenge Issue(string browser)
     {
+        StoredChallenge stored;
         lock (_gate)
-        {
-            var answer = string.Concat(Enumerable.Range(0, 5).Select(_ =>
-                RandomNumberGenerator.GetInt32(2, 10).ToString(CultureInfo.InvariantCulture)));
-            var id = Guid.NewGuid().ToString("N");
-            _cache.Set("challenge:" + browser, new StoredChallenge(id, answer, DateTimeOffset.UtcNow.Add(ChallengeLifetime)),
-                Entry(FailureLifetime));
-            return new(id, LoginCaptchaImage.Render(answer));
-        }
+            stored = StoreChallenge(browser);
+        return new(stored.Id, LoginCaptchaImage.Render(stored.Answer));
     }
 
     public CaptchaChallenge? Refresh(string browser, string? id)
     {
+        StoredChallenge stored;
         lock (_gate)
         {
             if (!_cache.TryGetValue<StoredChallenge>("challenge:" + browser, out var challenge) ||
                 challenge is null || !string.Equals(challenge.Id, id, StringComparison.Ordinal))
                 return null;
-            return Issue(browser);
+            stored = StoreChallenge(browser);
         }
+
+        return new(stored.Id, LoginCaptchaImage.Render(stored.Answer));
     }
 
     public bool ValidateAndConsume(string browser, string? id, string? answer)
@@ -89,6 +87,16 @@ public sealed class LoginCaptchaService : IDisposable
             _cache.Remove(key);
             return challenge.ExpiresAt > DateTimeOffset.UtcNow && string.Equals(challenge.Answer, Normalize(answer), StringComparison.Ordinal);
         }
+    }
+
+    private StoredChallenge StoreChallenge(string browser)
+    {
+        var answer = string.Concat(Enumerable.Range(0, 5).Select(_ =>
+            RandomNumberGenerator.GetInt32(2, 10).ToString(CultureInfo.InvariantCulture)));
+        var id = Guid.NewGuid().ToString("N");
+        var stored = new StoredChallenge(id, answer, DateTimeOffset.UtcNow.Add(ChallengeLifetime));
+        _cache.Set("challenge:" + browser, stored, Entry(FailureLifetime));
+        return stored;
     }
 
     private int Count(string key) => _cache.Get<int>(key);

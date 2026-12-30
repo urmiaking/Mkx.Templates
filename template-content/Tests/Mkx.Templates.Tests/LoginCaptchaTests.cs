@@ -1,6 +1,9 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
 using System.Reflection;
+using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Caching.Memory;
@@ -42,6 +45,127 @@ public sealed class LoginCaptchaTests
         Assert.False(service.ValidateAndConsume("browser", refreshed.Id, ReadAnswerOrEmpty(service, "browser")));
         service.Reset("browser", "account");
         Assert.False(service.IsRequired("browser", "account"));
+    }
+
+    [Fact]
+    public async Task ConcurrentRefreshForSameIdSucceedsOnlyOnce()
+    {
+        using var service = new LoginCaptchaService();
+        const int callers = 8;
+
+        for (var round = 0; round < 20; round++)
+        {
+            var browser = $"browser-{round}";
+            var initial = service.Issue(browser);
+            using var barrier = new Barrier(callers);
+
+            var results = await Task.WhenAll(Enumerable.Range(0, callers).Select(_ => Task.Factory.StartNew(() =>
+            {
+                barrier.SignalAndWait(Token);
+                return service.Refresh(browser, initial.Id);
+            }, Token, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
+
+            var winners = results.Where(r => r is not null).ToArray();
+            Assert.Single(winners);
+            var winner = winners[0]!;
+            Assert.NotEqual(initial.Id, winner.Id);
+            Assert.StartsWith("data:image/png;base64,", winner.Image);
+
+            var answer = ReadAnswer(service, browser);
+            Assert.True(service.ValidateAndConsume(browser, winner.Id, answer));
+            Assert.False(service.ValidateAndConsume(browser, winner.Id, answer));
+        }
+    }
+
+    [Fact]
+    public void ParallelIssueAndValidateAndConsumeAcrossBrowsersRemainIsolated()
+    {
+        using var service = new LoginCaptchaService();
+        const int browsers = 32;
+
+        Parallel.For(0, browsers, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(4, Environment.ProcessorCount), CancellationToken = Token }, i =>
+        {
+            var browser = $"parallel-browser-{i}";
+            var otherBrowser = $"parallel-browser-{(i + 1) % browsers}";
+
+            var challenge = service.Issue(browser);
+            Assert.StartsWith("data:image/png;base64,", challenge.Image);
+            var png = Convert.FromBase64String(challenge.Image.Split(',')[1]);
+            Assert.Equal(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, png[..8]);
+
+            var answer = ReadAnswer(service, browser);
+            Assert.False(service.ValidateAndConsume(otherBrowser, challenge.Id, answer));
+            Assert.True(service.ValidateAndConsume(browser, challenge.Id, answer));
+            Assert.False(service.ValidateAndConsume(browser, challenge.Id, answer));
+        });
+    }
+
+    [Fact]
+    public void GeneratedPngChunksHaveValidCrc32Checksums()
+    {
+        using var service = new LoginCaptchaService();
+        var signature = new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 };
+
+        for (var i = 0; i < 5; i++)
+        {
+            var challenge = service.Issue($"crc-browser-{i}");
+            Assert.StartsWith("data:image/png;base64,", challenge.Image);
+            var png = Convert.FromBase64String(challenge.Image["data:image/png;base64,".Length..]);
+            Assert.Equal(signature, png[..8]);
+
+            var offset = 8;
+            var chunkTypes = new List<string>();
+            while (offset < png.Length)
+            {
+                var length = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(offset, 4));
+                var typeSpan = png.AsSpan(offset + 4, 4);
+                var dataSpan = png.AsSpan(offset + 8, length);
+                var storedCrc = BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(offset + 8 + length, 4));
+
+                var expectedCrc = ComputeReferenceCrc32(png.AsSpan(offset + 4, 4 + length));
+                Assert.Equal(expectedCrc, storedCrc);
+
+                var type = Encoding.ASCII.GetString(typeSpan);
+                chunkTypes.Add(type);
+
+                if (type == "IHDR")
+                {
+                    Assert.Equal(13, length);
+                    Assert.Equal(180, BinaryPrimitives.ReadInt32BigEndian(dataSpan[..4]));
+                    Assert.Equal(56, BinaryPrimitives.ReadInt32BigEndian(dataSpan[4..8]));
+                }
+                else if (type == "IDAT")
+                {
+                    using var input = new MemoryStream(dataSpan.ToArray());
+                    using var zlib = new ZLibStream(input, CompressionMode.Decompress);
+                    using var raw = new MemoryStream();
+                    zlib.CopyTo(raw);
+                    Assert.Equal(56 * (1 + 180 * 3), raw.Length);
+                }
+                else if (type == "IEND")
+                {
+                    Assert.Equal(0, length);
+                }
+
+                offset += 12 + length;
+            }
+
+            Assert.Equal(png.Length, offset);
+            Assert.Equal(["IHDR", "IDAT", "IEND"], chunkTypes);
+        }
+    }
+
+    private static uint ComputeReferenceCrc32(ReadOnlySpan<byte> bytes)
+    {
+        var crc = uint.MaxValue;
+        foreach (var value in bytes)
+        {
+            crc ^= value;
+            for (var bit = 0; bit < 8; bit++)
+                crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xedb88320u : crc >> 1;
+        }
+
+        return ~crc;
     }
 
     [Fact]
