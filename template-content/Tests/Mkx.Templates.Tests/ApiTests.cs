@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,10 +39,12 @@ public sealed class TestHost : WebApplicationFactory<Program>
 {
     private readonly SqliteConnection connection = new("Data Source=:memory:");
     private readonly IAuditChangeNotifier? auditNotifier;
+    private readonly IInterceptor? dbInterceptor;
     internal RecordingSmsSender Sms { get; } = new();
-    public TestHost(IAuditChangeNotifier? auditNotifier = null)
+    public TestHost(IAuditChangeNotifier? auditNotifier = null, IInterceptor? dbInterceptor = null)
     {
         this.auditNotifier = auditNotifier;
+        this.dbInterceptor = dbInterceptor;
         connection.Open();
     }
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -59,7 +62,11 @@ public sealed class TestHost : WebApplicationFactory<Program>
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<AppDbContext>(); services.RemoveAll<DbContextOptions<AppDbContext>>(); services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
-            services.AddDbContext<AppDbContext>(options => options.UseSqlite(connection));
+            services.AddDbContext<AppDbContext>(options =>
+            {
+                options.UseSqlite(connection);
+                if (dbInterceptor is not null) options.AddInterceptors(dbInterceptor);
+            });
             if (auditNotifier is not null) services.AddSingleton(auditNotifier);
             services.RemoveAll<IDataProtectionProvider>();
             services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
@@ -176,7 +183,7 @@ public class ApiTests
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
-    private static async Task CsrfAsync(HttpClient client)
+    internal static async Task CsrfAsync(HttpClient client)
     {
         using var response = await client.GetAsync(ApiUrls.Accounts.Antiforgery(), Token);
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(Token));
