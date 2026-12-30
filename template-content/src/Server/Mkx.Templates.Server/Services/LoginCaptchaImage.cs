@@ -106,11 +106,22 @@ internal static class LoginCaptchaImage
         stream.Write(number);
     }
 
-    private static uint UpdateCrc(uint crc, byte value)
+    private static readonly uint[] CrcTable = CreateCrcTable();
+
+    private static uint UpdateCrc(uint crc, byte value) =>
+        (crc >> 8) ^ CrcTable[(crc ^ value) & 0xff];
+
+    private static uint[] CreateCrcTable()
     {
-        crc ^= value;
-        for (var i = 0; i < 8; i++)
-            crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xedb88320u : crc >> 1;
-        return crc;
+        var table = new uint[256];
+        for (uint i = 0; i < table.Length; i++)
+        {
+            var crc = i;
+            for (var bit = 0; bit < 8; bit++)
+                crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xedb88320u : crc >> 1;
+            table[i] = crc;
+        }
+
+        return table;
     }
 }
