@@ -222,7 +222,7 @@ public class ApiTests
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
-    private static async Task CsrfAsync(HttpClient client)
+    internal static async Task CsrfAsync(HttpClient client)
     {
         using var response = await client.GetAsync(ApiUrls.Accounts.Antiforgery(), Token);
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(Token));
