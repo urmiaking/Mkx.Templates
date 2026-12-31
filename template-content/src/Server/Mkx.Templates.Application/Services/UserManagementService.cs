@@ -9,11 +9,11 @@ using Mkx.Templates.Shared.DTOs.Users;
 using Mkx.Templates.Sdk.Server.Domain.Identity;
 using Mkx.Templates.Sdk.Server.Shared.Authorization;
 using Mkx.Templates.Sdk.Server.Application.Exceptions;
+using Mkx.Templates.Infrastructure;
 using Mkx.Templates.Sdk.Shared.Attributes;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
-using System.Security.Claims;
 
 namespace Mkx.Templates.Application.Services;
 
@@ -23,7 +23,8 @@ public class UserManagementService(
     RoleManager<AppRole> roleManager,
     IAccountService accountService,
     ITransactionContext transactionContext,
-    IEnumerable<IApplicationPolicyProvider> policyProviders) : IUserManagementService
+    IEnumerable<IApplicationPolicyProvider> policyProviders,
+    AppDbContext db) : IUserManagementService
 {
     public Task<bool> IsUserManagementEnabledAsync(CancellationToken cancellationToken = default)
     {
@@ -250,26 +251,32 @@ public class UserManagementService(
             throw new BadRequestException("کاربر مورد نظر یافت نشد.");
         }
 
-        var currentClaims = await userManager.GetClaimsAsync(user);
         var targetClaimSet = ValidatePolicyClaims(grantedClaimNames);
         var policyNames = GetPolicyNames();
+        var currentClaims = await db.UserClaims
+            .Where(c => c.UserId == user.Id)
+            .ToListAsync(cancellationToken);
 
-        foreach (var claim in currentClaims)
-        {
-            if (policyNames.Contains(claim.Type) && !targetClaimSet.Contains(claim.Type))
-            {
-                EnsureSucceeded(await userManager.RemoveClaimAsync(user, claim));
-            }
-        }
+        var claimsToRemove = currentClaims
+            .Where(c => c.ClaimType is not null && policyNames.Contains(c.ClaimType) && !targetClaimSet.Contains(c.ClaimType))
+            .ToList();
 
-        var currentClaimTypes = currentClaims.Select(c => c.Type).ToHashSet();
-        foreach (var claimName in targetClaimSet)
-        {
-            if (!currentClaimTypes.Contains(claimName))
-            {
-                EnsureSucceeded(await userManager.AddClaimAsync(user, new Claim(claimName, string.Empty)));
-            }
-        }
+        var currentClaimTypes = currentClaims
+            .Where(c => c.ClaimType is not null)
+            .Select(c => c.ClaimType!)
+            .ToHashSet(StringComparer.Ordinal);
+
+        var claimsToAdd = targetClaimSet
+            .Where(claimName => !currentClaimTypes.Contains(claimName))
+            .Select(claimName => new AppUserClaim { UserId = user.Id, ClaimType = claimName, ClaimValue = string.Empty })
+            .ToList();
+
+        if (claimsToRemove.Count > 0)
+            db.UserClaims.RemoveRange(claimsToRemove);
+        if (claimsToAdd.Count > 0)
+            db.UserClaims.AddRange(claimsToAdd);
+        if (claimsToRemove.Count > 0 || claimsToAdd.Count > 0)
+            await db.SaveChangesAsync(cancellationToken);
 
         EnsureSucceeded(await userManager.UpdateSecurityStampAsync(user));
         await transaction.CommitAsync(cancellationToken);
@@ -328,29 +335,41 @@ public class UserManagementService(
             throw new BadRequestException($"نقش '{roleName}' یافت نشد.");
         }
 
-        var currentClaims = await roleManager.GetClaimsAsync(role);
         var targetClaimSet = ValidatePolicyClaims(grantedClaimNames);
         var policyNames = GetPolicyNames();
+        var currentClaims = await db.RoleClaims
+            .Where(c => c.RoleId == role.Id)
+            .ToListAsync(cancellationToken);
 
-        foreach (var claim in currentClaims)
-        {
-            if (policyNames.Contains(claim.Type) && !targetClaimSet.Contains(claim.Type))
-            {
-                EnsureSucceeded(await roleManager.RemoveClaimAsync(role, claim));
-            }
-        }
+        var claimsToRemove = currentClaims
+            .Where(c => c.ClaimType is not null && policyNames.Contains(c.ClaimType) && !targetClaimSet.Contains(c.ClaimType))
+            .ToList();
 
-        var currentClaimTypes = currentClaims.Select(c => c.Type).ToHashSet();
-        foreach (var claimName in targetClaimSet)
-        {
-            if (!currentClaimTypes.Contains(claimName))
-            {
-                EnsureSucceeded(await roleManager.AddClaimAsync(role, new Claim(claimName, string.Empty)));
-            }
-        }
+        var currentClaimTypes = currentClaims
+            .Where(c => c.ClaimType is not null)
+            .Select(c => c.ClaimType!)
+            .ToHashSet(StringComparer.Ordinal);
 
-        foreach (var member in await userManager.GetUsersInRoleAsync(roleName))
-            EnsureSucceeded(await userManager.UpdateSecurityStampAsync(member));
+        var claimsToAdd = targetClaimSet
+            .Where(claimName => !currentClaimTypes.Contains(claimName))
+            .Select(claimName => new AppRoleClaim { RoleId = role.Id, ClaimType = claimName, ClaimValue = string.Empty })
+            .ToList();
+
+        if (claimsToRemove.Count > 0)
+            db.RoleClaims.RemoveRange(claimsToRemove);
+        if (claimsToAdd.Count > 0)
+            db.RoleClaims.AddRange(claimsToAdd);
+        if (claimsToRemove.Count > 0 || claimsToAdd.Count > 0)
+            await db.SaveChangesAsync(cancellationToken);
+
+        var newSecurityStamp = Guid.NewGuid().ToString("N");
+        var newConcurrencyStamp = Guid.NewGuid().ToString();
+        await db.Users
+            .Where(u => db.UserRoles.Any(ur => ur.UserId == u.Id && ur.RoleId == role.Id))
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(u => u.SecurityStamp, newSecurityStamp)
+                .SetProperty(u => u.ConcurrencyStamp, newConcurrencyStamp),
+                cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
     }
