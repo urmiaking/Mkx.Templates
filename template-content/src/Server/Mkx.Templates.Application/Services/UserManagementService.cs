@@ -360,16 +360,34 @@ public class UserManagementService(
         if (claimsToAdd.Count > 0)
             db.RoleClaims.AddRange(claimsToAdd);
         if (claimsToRemove.Count > 0 || claimsToAdd.Count > 0)
-            await db.SaveChangesAsync(cancellationToken);
+        {
+            // Save claims with the role update and its optimistic concurrency check.
+            EnsureSucceeded(await roleManager.UpdateAsync(role));
+        }
 
-        var newSecurityStamp = Guid.NewGuid().ToString("N");
-        var newConcurrencyStamp = Guid.NewGuid().ToString();
-        await db.Users
-            .Where(u => db.UserRoles.Any(ur => ur.UserId == u.Id && ur.RoleId == role.Id))
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(u => u.SecurityStamp, newSecurityStamp)
-                .SetProperty(u => u.ConcurrencyStamp, newConcurrencyStamp),
+        var members = db.Users.Where(u => db.UserRoles.Any(ur => ur.UserId == u.Id && ur.RoleId == role.Id));
+        if (db.Database.IsSqlServer())
+        {
+            // SQL Server translates Guid.NewGuid() into NEWID() per affected row.
+            // Each user's stamps must be fresh, independent values.
+            await members.ExecuteUpdateAsync(setters => setters
+                .SetProperty(u => u.SecurityStamp, u => Guid.NewGuid().ToString())
+                .SetProperty(u => u.ConcurrencyStamp, u => Guid.NewGuid().ToString()),
                 cancellationToken);
+        }
+        else
+        {
+            // The SQLite integration-test provider does not translate NEWID().
+            // Keep one tracked save rather than an Identity save per role member.
+            var trackedMembers = await members.ToListAsync(cancellationToken);
+            foreach (var member in trackedMembers)
+            {
+                member.SecurityStamp = Guid.NewGuid().ToString("N");
+                member.ConcurrencyStamp = Guid.NewGuid().ToString();
+            }
+            if (trackedMembers.Count > 0)
+                await db.SaveChangesAsync(cancellationToken);
+        }
         await transaction.CommitAsync(cancellationToken);
         return true;
     }

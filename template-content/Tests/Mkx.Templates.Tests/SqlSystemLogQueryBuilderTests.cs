@@ -52,8 +52,11 @@ public sealed class SqlSystemLogQueryBuilderTests
 
         Assert.Contains("CREATE TABLE #matches", query.Sql);
         Assert.Contains("INSERT INTO #matches ([Id], [TimeStamp], [Level])", query.Sql);
-        Assert.Contains("FROM #matches\nGROUP BY [Level];", query.Sql);
-        Assert.Contains("FROM #matches\n    WHERE [Level] = @level", query.Sql);
+        // Raw string literals carry the checkout's line endings; verify SQL shape
+        // identically on Windows and Linux.
+        var normalizedSql = query.Sql.ReplaceLineEndings("\n");
+        Assert.Contains("FROM #matches\nGROUP BY [Level];", normalizedSql);
+        Assert.Contains("FROM #matches\n    WHERE [Level] = @level", normalizedSql);
         Assert.Contains("DROP TABLE #matches;", query.Sql);
 
         // Only the single INSERT INTO #matches scans [dbo].[Logs] with search predicates.

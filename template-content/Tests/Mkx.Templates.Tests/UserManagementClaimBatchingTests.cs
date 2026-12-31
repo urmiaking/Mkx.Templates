@@ -20,7 +20,7 @@ public sealed class UserManagementClaimBatchingTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task UpdateRoleClaimsBatchesClaimSavesAndBulkUpdatesMemberSecurityStamps()
+    public async Task UpdateRoleClaimsBatchesClaimSavesAndRotatesDistinctMemberSecurityStamps()
     {
         var counter = new WriteCommandCounterInterceptor();
         using var host = new TestHost(dbInterceptor: counter);
@@ -32,6 +32,7 @@ public sealed class UserManagementClaimBatchingTests
         Guid nonMemberId;
         (string? Security, string? Concurrency) nonMemberOriginalStamps;
         Guid roleId;
+        string? originalRoleStamp;
 
         using (var scope = host.Services.CreateScope())
         {
@@ -42,6 +43,7 @@ public sealed class UserManagementClaimBatchingTests
             var usersRole = new AppRole(BuiltinRoles.Users);
             Assert.True((await roleManager.CreateAsync(usersRole)).Succeeded);
             roleId = usersRole.Id;
+            originalRoleStamp = usersRole.ConcurrencyStamp;
 
             db.RoleClaims.AddRange(
                 new AppRoleClaim { RoleId = roleId, ClaimType = AppPolicies.Users.View, ClaimValue = string.Empty },
@@ -87,11 +89,9 @@ public sealed class UserManagementClaimBatchingTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        // O(1) batched SaveChanges (1 save for all claim diffs + audit logs) and 1 bulk UPDATE for all 50 members
-        Assert.Equal(1, counter.SaveChangesCount);
-        Assert.Equal(1, counter.WriteCommands.Count(sql => sql.Contains("UPDATE", StringComparison.OrdinalIgnoreCase) && sql.Contains("Users", StringComparison.OrdinalIgnoreCase)));
-        Assert.True(counter.WriteCommands.Count <= 8,
-            $"Expected constant O(1) write commands independent of 50 members, got {counter.WriteCommands.Count}:\n{string.Join("\n---\n", counter.WriteCommands)}");
+        // SQLite: one tracked role/claim save and one member save.
+        // SQL Server uses a single set-based UPDATE for members instead.
+        Assert.Equal(2, counter.SaveChangesCount);
 
         using (var scope = host.Services.CreateScope())
         {
@@ -116,6 +116,12 @@ public sealed class UserManagementClaimBatchingTests
                 Assert.False(string.IsNullOrWhiteSpace(updated.SecurityStamp));
                 Assert.False(string.IsNullOrWhiteSpace(updated.ConcurrencyStamp));
             }
+
+            var updatedMembers = users.Where(u => memberOriginalStamps.ContainsKey(u.Id)).ToList();
+            Assert.Equal(memberCount, updatedMembers.Select(u => u.SecurityStamp).Distinct().Count());
+            Assert.Equal(memberCount, updatedMembers.Select(u => u.ConcurrencyStamp).Distinct().Count());
+            var updatedRole = await db.Roles.AsNoTracking().SingleAsync(r => r.Id == roleId, Token);
+            Assert.NotEqual(originalRoleStamp, updatedRole.ConcurrencyStamp);
 
             var untouched = users.Single(u => u.Id == nonMemberId);
             Assert.Equal(nonMemberOriginalStamps.Security, untouched.SecurityStamp);
@@ -170,7 +176,7 @@ public sealed class UserManagementClaimBatchingTests
         counter.StopRecording();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(0, counter.SaveChangesCount);
+        Assert.Equal(1, counter.SaveChangesCount);
         Assert.Single(counter.WriteCommands);
         Assert.Contains("UPDATE", counter.WriteCommands[0], StringComparison.OrdinalIgnoreCase);
 
@@ -249,9 +255,9 @@ public sealed class UserManagementClaimBatchingTests
     }
 
     [Fact]
-    public async Task UpdateRoleClaimsRollsBackClaimsAuditLogsAndStampsWhenBulkUpdateFails()
+    public async Task UpdateRoleClaimsRollsBackClaimsAuditLogsAndStampsWhenMemberUpdateFails()
     {
-        var fault = new FailOnUserBulkUpdateInterceptor();
+        var fault = new FailOnMemberStampUpdateInterceptor();
         using var host = new TestHost(dbInterceptor: fault);
 
         Guid roleId;
@@ -285,8 +291,10 @@ public sealed class UserManagementClaimBatchingTests
         using (var scope = host.Services.CreateScope())
         {
             var service = scope.ServiceProvider.GetRequiredService<IUserManagementService>();
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            var failure = await Record.ExceptionAsync(() =>
                 service.UpdateRoleClaimsAsync(BuiltinRoles.Users, [AppPolicies.AuditTrail.View], Token));
+            Assert.NotNull(failure);
+            Assert.Contains("Simulated failure during member SecurityStamp update.", failure.ToString(), StringComparison.Ordinal);
         }
 
         using (var scope = host.Services.CreateScope())
@@ -360,7 +368,7 @@ public sealed class UserManagementClaimBatchingTests
         }
     }
 
-    private sealed class FailOnUserBulkUpdateInterceptor : DbCommandInterceptor
+    private sealed class FailOnMemberStampUpdateInterceptor : DbCommandInterceptor
     {
         private bool armed;
         public void Arm() => armed = true;
@@ -372,7 +380,7 @@ public sealed class UserManagementClaimBatchingTests
                 command.CommandText.Contains("SecurityStamp", StringComparison.OrdinalIgnoreCase))
             {
                 armed = false;
-                throw new InvalidOperationException("Simulated failure during bulk SecurityStamp update.");
+                throw new InvalidOperationException("Simulated failure during member SecurityStamp update.");
             }
         }
 
@@ -386,6 +394,18 @@ public sealed class UserManagementClaimBatchingTests
         {
             MaybeThrow(command);
             return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        public override InterceptionResult<DbDataReader> ReaderExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result)
+        {
+            MaybeThrow(command);
+            return base.ReaderExecuting(command, eventData, result);
+        }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            MaybeThrow(command);
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
         }
     }
 }
