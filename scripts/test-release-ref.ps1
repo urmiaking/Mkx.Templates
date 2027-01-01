@@ -5,14 +5,15 @@ $trigger = [regex]::Match($workflow, '(?ms)^on:\s*\r?\n(.*?)^(?=\S)').Groups[1].
 if ($trigger -cnotmatch '^push:\s*\r?\n\s+tags: \[''release-\*''\]$') {
     throw 'Template publish must only trigger on release-* tag pushes.'
 }
-if ($workflow -cnotmatch '(?m)^    needs: \[release-ref, verify\]\s*$' -or
+if ($workflow -cnotmatch 'github\.event\.created == true && github\.event\.deleted == false' -or
+    $workflow -cnotmatch '(?m)^    needs: \[release-ref, verify\]\s*$' -or
     $workflow -cnotmatch '(?m)^    needs: release-ref\s*$' -or
     $workflow -cnotmatch '(?m)^        run: ./scripts/assert-release-ref\.ps1\s*$') {
     throw 'Publication must depend on validation and ancestry checks.'
 }
 $guard = Join-Path $PSScriptRoot 'assert-release-ref.ps1'
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("mkx-release-check-" + [guid]::NewGuid().ToString('N'))
-$keys = @('GITHUB_EVENT_NAME','GITHUB_REF_TYPE','GITHUB_REF_NAME','GITHUB_REF','GITHUB_SHA')
+$keys = @('GITHUB_EVENT_NAME','GITHUB_REF_TYPE','GITHUB_REF_NAME','GITHUB_REF','GITHUB_SHA','GITHUB_EVENT_PATH')
 $saved = @{}
 foreach ($key in $keys) { $saved[$key] = [Environment]::GetEnvironmentVariable($key) }
 function Git-Check {
@@ -39,7 +40,17 @@ try {
     $env:GITHUB_REF_NAME = 'release-fixture'
     $env:GITHUB_REF = 'refs/tags/release-fixture'
     $env:GITHUB_SHA = $initial
+    $env:GITHUB_EVENT_PATH = Join-Path $tmp 'event.json'
+    function Set-PushEvent([bool]$Created,[bool]$Deleted) {
+        @{ created = $Created; deleted = $Deleted; ref = $env:GITHUB_REF } | ConvertTo-Json | Set-Content -LiteralPath $env:GITHUB_EVENT_PATH
+    }
+    Set-PushEvent $true $false
     Assert-Guard 'master release tag' $true
+    Set-PushEvent $false $false
+    Assert-Guard 'existing tag update' $false
+    Set-PushEvent $false $true
+    Assert-Guard 'release tag deletion' $false
+    Set-PushEvent $true $false
     $env:GITHUB_REF_TYPE='branch'
     $env:GITHUB_REF='refs/heads/master'
     Assert-Guard 'master push' $false

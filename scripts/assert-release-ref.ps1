@@ -5,6 +5,15 @@ if ($env:GITHUB_EVENT_NAME -cne 'push' -or $env:GITHUB_REF_TYPE -cne 'tag' -or
     $env:GITHUB_REF -cne "refs/tags/$($env:GITHUB_REF_NAME)") {
     throw 'Template publication requires an explicit release-* tag push.'
 }
+if (-not $env:GITHUB_EVENT_PATH -or -not (Test-Path -LiteralPath $env:GITHUB_EVENT_PATH -PathType Leaf)) {
+    throw 'Release push event is unavailable.'
+}
+$eventPayload = Get-Content -LiteralPath $env:GITHUB_EVENT_PATH -Raw | ConvertFrom-Json
+if ($eventPayload.created -isnot [bool] -or -not $eventPayload.created -or
+    $eventPayload.deleted -isnot [bool] -or $eventPayload.deleted -or
+    $eventPayload.ref -cne $env:GITHUB_REF) {
+    throw 'Only creation of a new release tag can publish the template.'
+}
 if ($env:GITHUB_SHA -cnotmatch '^[0-9a-f]{40}$') {
     throw 'A valid triggering commit is required.'
 }

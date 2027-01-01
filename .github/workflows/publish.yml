@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   release-ref:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/release-')
+    if: github.event_name == 'push' && github.event.created == true && github.event.deleted == false && startsWith(github.ref, 'refs/tags/release-')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
