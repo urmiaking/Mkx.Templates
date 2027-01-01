@@ -16,6 +16,9 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
+      - name: Test release trigger and ancestry guard
+        shell: pwsh
+        run: ./scripts/test-release-ref.ps1
       - name: Build, test, pack and instantiate
         shell: pwsh
         run: ./scripts/verify-template.ps1
