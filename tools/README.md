@@ -50,7 +50,7 @@ After a persistence change, explicitly create/review a migration using the featu
 
 ## Build and verify
 
-See [Phase 1 evidence](phase-1-report.md) for timings and validation, and [the measurement protocol](agent-benchmark.md) for separating tested local savings from unmeasured model usage.
+See [Phase 1 evidence](phase-1-report.md) for timings and validation, [the measurement protocol](agent-benchmark.md) for separating tested local savings from unmeasured model usage, and the proposed [model routing RFC](model-routing-rfc.md) for the optional roadmap analysis (no runtime routing CLI is implemented yet).
 
     dotnet run --project tools/Mkx.Tools.Tests -c Release
     ./scripts/verify-tools.ps1
