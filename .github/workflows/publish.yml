@@ -1,14 +1,26 @@
 name: Publish NuGet Package
 on:
   push:
-    branches: [master]
+    tags: ['release-*']
 permissions:
   contents: read
 jobs:
+  release-ref:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/release-')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify release commit belongs to master
+        shell: pwsh
+        run: ./scripts/assert-release-ref.ps1
   verify:
+    needs: release-ref
     uses: ./.github/workflows/verify.yml
   publish:
-    needs: verify
+    needs: [release-ref, verify]
     runs-on: ubuntu-latest
     environment: production
     permissions:

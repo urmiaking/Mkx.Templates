@@ -11,7 +11,7 @@ The [consumer quickstart](NUGET.md) is the README displayed by a published Mkx.T
 
 Run dotnet new tool-manifest only if the project has no local manifest yet. From this repository, use dotnet run --project tools/Mkx.Tools -- doctor, or use scripts/verify-tools.ps1 to pack the CLI and test it against an isolated feed and local manifest. The generated app never installs, launches or updates this tool.
 
-Tool publication is independent of the template. The [publish workflow](../.github/workflows/publish-tools.yml) responds to mkx-tools-vMAJOR.MINOR.PATCH tags matching the Version in Mkx.Tools.csproj, and verifies before publishing. Set up NuGet Trusted Publishing for this workflow before the first public package. Merging to master alone publishes the template, not Mkx.Tools.
+Tool publication is independent of the template. The [publish workflow](../.github/workflows/publish-tools.yml) responds to mkx-tools-vMAJOR.MINOR.PATCH tags matching the Version in Mkx.Tools.csproj, and verifies before publishing. Set up NuGet Trusted Publishing for this workflow before the first public package. Merging to master alone publishes neither package. Template releases require a separate release-* tag; see the repository release guide.
 
 ## Verify only what is justified
 
